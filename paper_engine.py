@@ -13,17 +13,18 @@ import pandas as pd
 import yfinance as yf
 
 # ==============================================================================
-# 1. PEA PAPER LAB — MOTEUR LIVE 2027 (TRYHARD SAFE V52 · 100 % AUTONOME)
+# 1. PEA PAPER LAB — MOTEUR LIVE 2027 (CŒUR-SATELLITE TRYHARD SAFE V2.0)
 #    Capital fictif : 150 000 € · 0 secret requis · Données publiques Yahoo Finance
-#    Règles fidèles au bot PEA V52 :
-#      - VIX >= 22 : bascule automatique en Mode Safe (ordres limites S2)
-#      - Filtre tendance MM200 (zéro achat sous MM200), RSI, Sniper Fibo 61,8 %
-#      - Plafonds de concentration : ETF Cœur 25 %, ETF Sat. 8 %, Actions 12 %, Vol. 5 %
-#      - Frais réels Crédit Agricole Bourse Intégral + TTF française 0,4 % (achats FR)
-#      - Cache hebdo Fondamentaux (A/B/C/D) + cache mensuel Monte-Carlo / Pareto GPD
-#      - Benchmarks live simultanés : Buy & Hold MSCI World (CW8) et CAC 40 (C40)
+#    Aligné 100 % sur backtest_10y.py V2.0 :
+#      - Poche Cœur ETF (~65-70 % : WPEA, ESE, PUST, ETZ, C40) -> ZÉRO stop MM200,
+#        renforts Vautour sur replis S2 / RSI <= 38 / sous MM200, rééquilibrage rare
+#      - Poche Satellite Actions & ETF Satellites (~25-30 % max) -> Bouclier MM200
+#        confirmé (-4 % / 5j ou -8 %), filtre fondamental (D exclu, C demi-tranche),
+#        tri Sniper > Pareto > Fusée > RSI, cooldowns anti-overtrading
+#      - Frais réels Crédit Agricole Bourse Intégral + TTF 0,4 % (actions FR achat)
+#      - Correctif V2.0 : récupération VIX fiabilisée (period=3mo, min_rows=5)
 # ==============================================================================
-VERSION = "PAPER-V1.0 (Tryhard Safe V52)"
+VERSION = "PAPER-V2.0 (Cœur-Satellite V52)"
 PARIS = ZoneInfo("Europe/Paris")
 
 DATA_DIR = "data"
@@ -37,26 +38,39 @@ MC_CACHE_FILE = os.path.join(DATA_DIR, "cache_pareto_mc.json")
 CAPITAL_INITIAL = 150000.0
 VIX_SEUIL_SAFE = 22.0
 
-BUDGET_TRANCHE_ETF_COEUR = 3000.0
-BUDGET_TRANCHE_ETF_SAT = 1500.0
-BUDGET_TRANCHE_ACTION = 2000.0
-BUDGET_TRANCHE_ACTION_VOL = 1000.0
+PLAFOND_POCHE_COEUR_PCT = 72.0
+PLAFOND_POCHE_SAT_PCT = 30.0
+RESERVE_CASH_CALME_PCT = 5.0
 
-PLAFOND_ETF_COEUR_PCT = 25.0
-PLAFOND_ETF_SAT_PCT = 8.0
-PLAFOND_ACTION_PCT = 12.0
-PLAFOND_ACTION_VOL_PCT = 5.0
-
-MAX_ORDRES_ACHAT_SIMULTANES = 8
-VALIDITE_ORDRE_JOURS = 7
-
-ETF_COEUR = {"WPEA.PA", "CW8.PA", "ESE.PA", "PE500.PA", "PUST.PA", "ETZ.PA", "C40.PA"}
+# Poche Cœur Live (WPEA remplace CW8, ESE remplace PE500)
+ETF_COEUR_CFG = {
+    "WPEA.PA": (5000.0, 35.0),
+    "ESE.PA":  (4500.0, 20.0),
+    "PUST.PA": (3500.0, 15.0),
+    "ETZ.PA":  (3000.0,  8.0),
+    "C40.PA":  (2500.0,  7.0),
+}
+ETF_COEUR = set(ETF_COEUR_CFG.keys())
 ETF_SATELLITES = {"PAEEM.PA", "PTPXE.PA", "RS2K.PA"}
-ETF_TICKERS = ETF_COEUR | ETF_SATELLITES
+ETF_TICKERS = ETF_COEUR | ETF_SATELLITES | {"CW8.PA", "PE500.PA"}
 ACTIONS_VOLATILES = {"STLAP.PA", "STMPA.PA", "NEX.PA"}
 
-# Actions françaises soumises à la TTF (siège en France, capi > 1 Md€)
-# Exclues : ETF, ainsi que AIR.PA / STLAP.PA / STMPA.PA (siège Pays-Bas)
+BUDGET_ETF_SAT = 2500.0
+PLAFOND_ETF_SAT = 6.0
+BUDGET_ACTION = 3000.0
+PLAFOND_ACTION = 8.0
+BUDGET_ACTION_VOL = 1500.0
+PLAFOND_ACTION_VOL = 4.0
+
+# Cooldowns anti-overtrading (en jours calendaires)
+COOLDOWN_ACHAT_ETF_J = 14
+COOLDOWN_ACHAT_SAT_J = 21
+COOLDOWN_ALLEG_ETF_J = 55
+COOLDOWN_ALLEG_SAT_J = 35
+
+MAX_ORDRES_ACHAT_SIMULTANES = 5
+VALIDITE_ORDRE_JOURS = 7
+
 ACTIONS_TTF_FR = {
     "AI.PA", "MC.PA", "OR.PA", "RMS.PA", "SAN.PA", "TTE.PA", "DG.PA", "HO.PA",
     "BNP.PA", "ACA.PA", "CS.PA", "ENGI.PA", "SGO.PA", "BN.PA", "CAP.PA",
@@ -91,10 +105,8 @@ NOMS_VALEURS = {
 }
 
 UNIVERS_PEA = [
-    # ETF Cœur & Satellites (WPEA pour le live + CW8/C40 comme benchmarks & cœur)
     "WPEA.PA", "CW8.PA", "ESE.PA", "PUST.PA", "ETZ.PA", "C40.PA",
     "PAEEM.PA", "PTPXE.PA", "RS2K.PA",
-    # Actions PEA (CAC 40 & valeurs suivies)
     "AI.PA", "AIR.PA", "MC.PA", "OR.PA", "RMS.PA", "SAN.PA",
     "TTE.PA", "DG.PA", "HO.PA", "BNP.PA", "ACA.PA", "CS.PA",
     "ENGI.PA", "SGO.PA", "BN.PA", "CAP.PA", "STMPA.PA", "STLAP.PA",
@@ -107,26 +119,13 @@ UNIVERS_PEA = [
 # 2. FRAIS RÉELS CRÉDIT AGRICOLE (BOURSE INTÉGRAL) & TTF FRANÇAISE
 # ==============================================================================
 def calculer_courtage_ca_integral(montant_brut: float) -> float:
-    """
-    Grille Crédit Agricole Bourse Intégral (PEA, plafonné légalement à 0,50 %) :
-      - <= 500 €     : 0,48 %
-      - 500 - 1000 € : 0,18 %
-      - > 1 000 €    : 0,12 %
-    """
     if montant_brut <= 0:
         return 0.0
-    if montant_brut <= 500.0:
-        taux = 0.0048
-    elif montant_brut <= 1000.0:
-        taux = 0.0018
-    else:
-        taux = 0.0012
-    frais = min(montant_brut * taux, montant_brut * 0.005)
-    return round(frais, 2)
+    taux = 0.0048 if montant_brut <= 500.0 else (0.0018 if montant_brut <= 1000.0 else 0.0012)
+    return round(min(montant_brut * taux, montant_brut * 0.005), 2)
 
 
 def calculer_ttf(ticker: str, sens: str, montant_brut: float, d_trade: date) -> float:
-    """TTF française à l'achat uniquement sur actions FR > 1 Md€ : 0,4 % depuis le 01/04/2025."""
     if sens != "ACHAT" or ticker not in ACTIONS_TTF_FR or montant_brut <= 0:
         return 0.0
     if d_trade >= date(2025, 4, 1):
@@ -139,50 +138,41 @@ def calculer_ttf(ticker: str, sens: str, montant_brut: float, d_trade: date) -> 
 
 
 def profil_risque(ticker: str) -> tuple[str, float, float]:
-    if ticker in ETF_COEUR:
-        return "ETF Cœur", BUDGET_TRANCHE_ETF_COEUR, PLAFOND_ETF_COEUR_PCT
+    if ticker in ETF_COEUR_CFG:
+        bud, plaf = ETF_COEUR_CFG[ticker]
+        return "ETF Cœur", bud, plaf
     if ticker in ETF_SATELLITES:
-        return "ETF Satellite", BUDGET_TRANCHE_ETF_SAT, PLAFOND_ETF_SAT_PCT
+        return "ETF Satellite", BUDGET_ETF_SAT, PLAFOND_ETF_SAT
     if ticker in ACTIONS_VOLATILES:
-        return "Action Volatile", BUDGET_TRANCHE_ACTION_VOL, PLAFOND_ACTION_VOL_PCT
-    return "Action", BUDGET_TRANCHE_ACTION, PLAFOND_ACTION_PCT
+        return "Action Volatile", BUDGET_ACTION_VOL, PLAFOND_ACTION_VOL
+    return "Action", BUDGET_ACTION, PLAFOND_ACTION
+
+
+def jours_depuis(date_str: str | None, date_ref: date) -> int:
+    if not date_str:
+        return 9999
+    try:
+        return (date_ref - date.fromisoformat(date_str)).days
+    except ValueError:
+        return 9999
 
 
 # ==============================================================================
-# 3. CALENDRIER EURONEXT & TÉLÉCHARGEMENT YAHOO FINANCE
+# 3. TÉLÉCHARGEMENT YAHOO FINANCE & VIX FIABILISÉ
 # ==============================================================================
-def paques(annee: int) -> date:
-    a = annee % 19
-    b, c = divmod(annee, 100)
-    d, e = divmod(b, 4)
-    f = (b + 8) // 25
-    g = (b - f + 1) // 3
-    h = (19 * a + b - d - g + 15) % 30
-    i, k = divmod(c, 4)
-    l = (32 + 2 * e + 2 * i - h - k) % 7
-    m = (a + 11 * h + 22 * l) // 451
-    mois, jour = divmod(h + l - 7 * m + 114, 31)
-    return date(annee, mois, jour + 1)
-
-
-def est_seance_euronext(d: date) -> bool:
-    p = paques(d.year)
-    feries = {
-        date(d.year, 1, 1), p - timedelta(days=2), p + timedelta(days=1),
-        date(d.year, 5, 1), date(d.year, 12, 25), date(d.year, 12, 26),
-    }
-    return d.weekday() < 5 and d not in feries
-
-
-def telecharger_histo(ticker: str, period: str = "2y", auto_adjust: bool = False) -> pd.DataFrame | None:
-    """Télécharge les bougies journalières OHLCV + Dividendes depuis Yahoo Finance."""
+def telecharger_histo(
+    ticker: str,
+    period: str = "2y",
+    auto_adjust: bool = False,
+    min_rows: int = 30,
+) -> pd.DataFrame | None:
     for essai in (1, 2):
         try:
             df = yf.Ticker(ticker).history(period=period, interval="1d", auto_adjust=auto_adjust)
             if df is not None and not df.empty and "Close" in df.columns:
                 df = df.dropna(subset=["Open", "High", "Low", "Close"]).copy()
                 df = df[df["Close"] > 0]
-                if len(df) >= 30:
+                if len(df) >= min_rows:
                     return df
         except Exception as e:
             print(f"⚠ [Yahoo {ticker} essai {essai}/2] {e}")
@@ -192,12 +182,12 @@ def telecharger_histo(ticker: str, period: str = "2y", auto_adjust: bool = False
 
 
 def recuperer_vix() -> tuple[float | None, str]:
-    df = telecharger_histo("^VIX", period="1mo", auto_adjust=False)
+    df = telecharger_histo("^VIX", period="3mo", auto_adjust=False, min_rows=5)
     if df is None or df.empty:
         return None, "VIX indisponible"
     vix = float(df["Close"].iloc[-1])
     if vix >= 30:
-        txt = "Peur extrême"
+        txt = "Peur extrême (Vautour / S2)"
     elif vix >= VIX_SEUIL_SAFE:
         txt = "Nervosité élevée (Mode S2)"
     elif vix >= 15:
@@ -208,7 +198,7 @@ def recuperer_vix() -> tuple[float | None, str]:
 
 
 # ==============================================================================
-# 4. INDICATEURS TECHNIQUES (EXACTS V52), FONDAMENTAUX HEBDO & PARETO MC MENSUEL
+# 4. INDICATEURS TECHNIQUES, FONDAMENTAUX HEBDO & PARETO MC MENSUEL
 # ==============================================================================
 def calculer_pivots_hebdo(df: pd.DataFrame) -> tuple[float, float, float, float, float]:
     iso = df.index.isocalendar()
@@ -304,7 +294,6 @@ def calculer_indicateurs(df: pd.DataFrame) -> dict:
 
 
 def charger_ou_maj_fondamentaux(date_ref: date, force: bool = False) -> dict[str, dict]:
-    """Cache hebdomadaire léger de qualité fondamentale (A/B/C/D) pour le Paper Lab."""
     if not force and os.path.exists(FOND_CACHE_FILE):
         try:
             d = json.load(open(FOND_CACHE_FILE, encoding="utf-8"))
@@ -388,7 +377,6 @@ def charger_ou_maj_mc_pareto(
     fond_map: dict[str, dict],
     force: bool = False,
 ) -> dict[str, dict]:
-    """Cache mensuel léger Monte-Carlo 10 ans + Pareto GPD + Frontière Pareto."""
     if not force and os.path.exists(MC_CACHE_FILE):
         try:
             d = json.load(open(MC_CACHE_FILE, encoding="utf-8"))
@@ -422,7 +410,6 @@ def charger_ou_maj_mc_pareto(
         vol_ann = float(np.std(rets) * np.sqrt(252.0) * 100.0)
         u, xi, sig = _gpd_pwm_tail(rets)
 
-        # Bootstrap stationnaire rapide (3 000 traj., horizon 60 j, drift neutre)
         rng = np.random.default_rng(sum(ord(c) for c in tk) + 2027)
         centered = rets - float(np.mean(rets))
         n_obs = len(centered)
@@ -443,7 +430,6 @@ def charger_ou_maj_mc_pareto(
             sim_r[m_tail] = -np.minimum(u + exc, 0.43)
         paths = np.exp(np.cumsum(sim_r, axis=1)) * cours
         mins = np.min(paths, axis=1)
-        maxs = np.max(paths, axis=1)
 
         px_std = round(float(np.percentile(mins, 50.0)), 3)
         px_vaut = round(float(np.percentile(mins, 20.0)), 3)
@@ -473,7 +459,6 @@ def charger_ou_maj_mc_pareto(
         }
         time.sleep(0.08)
 
-    # Frontière de Pareto (Min Vol, Max Qualité)
     eligs = [tk for tk, v in valeurs.items() if v["eligible_achat"]]
     for a in eligs:
         va = valeurs[a]
@@ -492,7 +477,7 @@ def charger_ou_maj_mc_pareto(
 
 
 # ==============================================================================
-# 5. GESTION D'ÉTAT, EXÉCUTION RÉALISTE DES ORDRES & GÉNÉRATION DU CARNET
+# 5. GESTION D'ÉTAT, EXÉCUTION RÉALISTE DES ORDRES & CŒUR-SATELLITE V2
 # ==============================================================================
 def creer_etat_initial(date_ref: date, px_world: float, px_cac: float) -> dict:
     return {
@@ -501,8 +486,10 @@ def creer_etat_initial(date_ref: date, px_world: float, px_cac: float) -> dict:
         "last_date": None,
         "capital_initial": CAPITAL_INITIAL,
         "cash": CAPITAL_INITIAL,
-        "positions": {},          # ticker -> {"qte": int, "pru": float, "nom": str}
-        "pending_orders": [],     # list[dict]
+        "positions": {},
+        "pending_orders": [],
+        "last_buy_date": {},
+        "last_trim_date": {},
         "total_fees": 0.0,
         "total_ttf": 0.0,
         "total_dividends": 0.0,
@@ -540,20 +527,14 @@ def executer_ordres_du_jour(
     date_ref: date,
     trades: list[dict],
 ) -> None:
-    """
-    Exécute de manière réaliste les ordres limites posés la veille sur la bougie du jour :
-      - ACHAT : si Open <= limite -> exécuté à Open (gap baissier favorable) ;
-                sinon si Low <= limite -> exécuté à limite.
-      - VENTE : si Open >= limite -> exécuté à Open (gap haussier favorable) ;
-                sinon si High >= limite -> exécuté à limite.
-    Déduit courtage Crédit Agricole Intégral + TTF française.
-    """
+    state.setdefault("last_buy_date", {})
+    state.setdefault("last_trim_date", {})
     restants = []
     for o in state.get("pending_orders", []):
         tk = o["ticker"]
         exp_str = o.get("expiration")
         if exp_str and date.fromisoformat(exp_str) < date_ref:
-            continue  # Ordre expiré
+            continue
 
         m = market.get(tk)
         if not m:
@@ -580,14 +561,12 @@ def executer_ordres_du_jour(
             restants.append(o)
             continue
 
-        # Exécution réelle sur le PEA virtuel
         if sens == "ACHAT":
             brut = qte * fill_price
             fee = calculer_courtage_ca_integral(brut)
             ttf = calculer_ttf(tk, "ACHAT", brut, date_ref)
             cout_total = brut + fee + ttf
 
-            # Ajuste qte si léger décalage de cash libre
             while qte > 0 and cout_total > state["cash"] + 1e-6:
                 qte -= 1
                 brut = qte * fill_price
@@ -601,6 +580,7 @@ def executer_ordres_du_jour(
             state["total_fees"] = round(state["total_fees"] + fee, 2)
             state["total_ttf"] = round(state["total_ttf"] + ttf, 2)
             state["nb_trades"] += 1
+            state["last_buy_date"][tk] = date_ref.isoformat()
 
             pos = state["positions"].get(tk)
             if pos:
@@ -612,18 +592,10 @@ def executer_ordres_du_jour(
                 state["positions"][tk] = {"qte": qte, "pru": round(cout_total / qte, 4), "nom": NOMS_VALEURS.get(tk, tk)}
 
             trades.append({
-                "date": date_ref.isoformat(),
-                "sens": "ACHAT",
-                "ticker": tk,
-                "nom": NOMS_VALEURS.get(tk, tk),
-                "qte": qte,
-                "prix": round(fill_price, 4),
-                "brut": round(brut, 2),
-                "frais": fee,
-                "ttf": ttf,
-                "net": round(-cout_total, 2),
-                "pnl_eur": None,
-                "motif": o.get("motif", "Ordre limite"),
+                "date": date_ref.isoformat(), "sens": "ACHAT", "ticker": tk,
+                "nom": NOMS_VALEURS.get(tk, tk), "qte": qte, "prix": round(fill_price, 4),
+                "brut": round(brut, 2), "frais": fee, "ttf": ttf,
+                "net": round(-cout_total, 2), "pnl_eur": None, "motif": o.get("motif", "Ordre limite"),
             })
         else:
             pos = state["positions"].get(tk)
@@ -649,20 +621,13 @@ def executer_ordres_du_jour(
                 state["positions"].pop(tk, None)
             else:
                 pos["qte"] = q_rest
+                state["last_trim_date"][tk] = date_ref.isoformat()
 
             trades.append({
-                "date": date_ref.isoformat(),
-                "sens": "VENTE",
-                "ticker": tk,
-                "nom": NOMS_VALEURS.get(tk, tk),
-                "qte": qte,
-                "prix": round(fill_price, 4),
-                "brut": round(brut, 2),
-                "frais": fee,
-                "ttf": 0.0,
-                "net": round(net_recu, 2),
-                "pnl_eur": pnl,
-                "motif": o.get("motif", "Prise de profit / Arbitrage"),
+                "date": date_ref.isoformat(), "sens": "VENTE", "ticker": tk,
+                "nom": NOMS_VALEURS.get(tk, tk), "qte": qte, "prix": round(fill_price, 4),
+                "brut": round(brut, 2), "frais": fee, "ttf": 0.0,
+                "net": round(net_recu, 2), "pnl_eur": pnl, "motif": o.get("motif", "Prise de profit / Arbitrage"),
             })
 
     state["pending_orders"] = restants
@@ -679,18 +644,10 @@ def crediter_dividendes_du_jour(state: dict, market: dict[str, dict], date_ref: 
             state["cash"] = round(state["cash"] + montant, 2)
             state["total_dividends"] = round(state["total_dividends"] + montant, 2)
             trades.append({
-                "date": date_ref.isoformat(),
-                "sens": "DIVIDENDE",
-                "ticker": tk,
-                "nom": NOMS_VALEURS.get(tk, tk),
-                "qte": qte,
-                "prix": round(m["div_today"], 4),
-                "brut": montant,
-                "frais": 0.0,
-                "ttf": 0.0,
-                "net": montant,
-                "pnl_eur": montant,
-                "motif": "Détachement dividende PEA",
+                "date": date_ref.isoformat(), "sens": "DIVIDENDE", "ticker": tk,
+                "nom": NOMS_VALEURS.get(tk, tk), "qte": qte, "prix": round(m["div_today"], 4),
+                "brut": montant, "frais": 0.0, "ttf": 0.0,
+                "net": montant, "pnl_eur": montant, "motif": "Détachement dividende PEA",
             })
 
 
@@ -702,22 +659,25 @@ def generer_ordres_prochaine_seance(
     vix_val: float | None,
     date_ref: date,
 ) -> list[dict]:
-    """
-    Applique 100 % des règles Tryhard Safe V52 pour poser les ordres limites de la prochaine séance :
-      - Ventes / Allègements sur positions détenues (cassure MM200 >= 3j ou RSI >= 70 / surpondération R1)
-      - Achats S1 (ou S2 si VIX >= 22) sur ETF et actions A/B/C en tendance > MM200,
-        triés par Sniper > Pareto > Fusée > RSI, dans la limite des plafonds et du cash libre.
-    """
+    """Stratégie Cœur-Satellite Tryhard Safe V2.0 (anti-overtrading & zéro stop MM200 sur ETF Cœur)."""
+    state.setdefault("last_buy_date", {})
+    state.setdefault("last_trim_date", {})
     mode_safe_s2 = bool(vix_val is not None and vix_val >= VIX_SEUIL_SAFE)
-    valo_titres = sum(int(p["qte"]) * market[tk]["cours"] for tk, p in state["positions"].items() if tk in market)
-    total_pea = valo_titres + state["cash"]
+
+    valo_coeur = sum(int(p["qte"]) * market[tk]["cours"] for tk, p in state["positions"].items() if tk in market and tk in ETF_COEUR)
+    valo_sat = sum(int(p["qte"]) * market[tk]["cours"] for tk, p in state["positions"].items() if tk in market and tk not in ETF_COEUR)
+    total_pea = valo_coeur + valo_sat + state["cash"]
     if total_pea <= 0:
         return []
+
+    poids_coeur = valo_coeur / total_pea * 100.0
+    poids_sat = valo_sat / total_pea * 100.0
+    cash_pct_now = state["cash"] / total_pea * 100.0
 
     exp_date = (date_ref + timedelta(days=VALIDITE_ORDRE_JOURS)).isoformat()
     nouveaux_ordres: list[dict] = []
 
-    # 1. VENTES / ALLÈGEMENTS sur lignes détenues
+    # 1. VENTES / ALLÈGEMENTS
     for tk, pos in state["positions"].items():
         m = market.get(tk)
         if not m:
@@ -726,20 +686,36 @@ def generer_ordres_prochaine_seance(
         if qte <= 0:
             continue
         cours = m["cours"]
-        valo = qte * cours
-        poids = valo / total_pea * 100.0
+        pru = float(pos["pru"])
+        poids = (qte * cours) / total_pea * 100.0
+        lat_pct = ((cours / pru - 1.0) * 100.0) if pru > 0 else 0.0
         _, _, plafond_pct = profil_risque(tk)
-        is_etf = tk in ETF_TICKERS
 
-        # Cassure durable sous MM200 (>= 3 jours et -2 %) -> sortie sur rebond S1/P/R1 (ou cours si -6 %)
-        if m["ecart_mm200"] < -2.0 and m["jours_sous_mm200"] >= 3:
-            if m["ecart_mm200"] <= -6.0:
+        # ETF Cœur : ZÉRO stop MM200 ! Uniquement rééquilibrage si dépassement plafond + 5 pts & RSI >= 68
+        if tk in ETF_COEUR:
+            if (
+                poids > plafond_pct + 5.0
+                and m["rsi"] >= 68.0
+                and jours_depuis(state["last_trim_date"].get(tk), date_ref) >= COOLDOWN_ALLEG_ETF_J
+            ):
+                q_all = max(1, int(round(qte * 0.15)))
+                px_v = round(max(cours, m["r1"]), 3 if cours < 10 else 2)
+                nouveaux_ordres.append({
+                    "sens": "VENTE", "ticker": tk, "nom": NOMS_VALEURS.get(tk, tk),
+                    "qte": q_all, "prix_limite": px_v, "montant": round(q_all * px_v, 2),
+                    "expiration": exp_date, "motif": f"Rééquilibrage ETF Cœur ({poids:.1f}% > {plafond_pct:.0f}%)",
+                })
+            continue
+
+        # Satellite : Bouclier MM200 confirmé (anti-whipsaw : < -4 % sur >= 5j ou < -8 %)
+        if (m["ecart_mm200"] < -4.0 and m["jours_sous_mm200"] >= 5) or (m["ecart_mm200"] <= -8.0 and m["jours_sous_mm200"] >= 2):
+            if m["ecart_mm200"] <= -8.0:
                 px_v = round(cours * 0.998, 3 if cours < 10 else 2)
-                motif_v = f"Stop tendance MM200 ({m['ecart_mm200']:+.1f} %, {m['jours_sous_mm200']}j)"
+                motif_v = f"Bouclier MM200 ({m['ecart_mm200']:+.1f}%)"
             else:
                 paliers = [lvl for lvl in (m["s1"], m["pivot"], m["r1"]) if lvl > cours * 1.003]
-                px_v = round(paliers[0] if paliers else cours * 1.01, 3 if cours < 10 else 2)
-                motif_v = f"Arbitrage sous MM200 ({m['ecart_mm200']:+.1f} %, rebond)"
+                px_v = round(paliers[0] if paliers else cours * 1.008, 3 if cours < 10 else 2)
+                motif_v = f"Arbitrage MM200 ({m['ecart_mm200']:+.1f}%, {m['jours_sous_mm200']}j)"
             nouveaux_ordres.append({
                 "sens": "VENTE", "ticker": tk, "nom": NOMS_VALEURS.get(tk, tk),
                 "qte": qte, "prix_limite": px_v, "montant": round(qte * px_v, 2),
@@ -747,105 +723,126 @@ def generer_ordres_prochaine_seance(
             })
             continue
 
-        # Allègement 25 % si surchauffe RSI >= 70 (actions) ou surpondération > plafond proche R1
-        surpond = poids > plafond_pct
-        if (m["rsi"] >= 70.0 and not is_etf) or (surpond and cours >= m["r1"] * 0.99):
-            q_all = max(1, int(round(qte * 0.25)))
-            px_v = round(max(cours, m["r1"]), 3 if cours < 10 else 2)
-            motif_v = f"Allègement 25 % ({'poids ' + str(round(poids,1)) + '%' if surpond else 'RSI ' + str(m['rsi'])})"
-            nouveaux_ordres.append({
-                "sens": "VENTE", "ticker": tk, "nom": NOMS_VALEURS.get(tk, tk),
-                "qte": q_all, "prix_limite": px_v, "montant": round(q_all * px_v, 2),
-                "expiration": exp_date, "motif": motif_v,
-            })
+        # Prise de profit disciplinée sur Satellite (laisse courir : >= +15 % & RSI >= 76)
+        if jours_depuis(state["last_trim_date"].get(tk), date_ref) >= COOLDOWN_ALLEG_SAT_J:
+            surpond = poids > plafond_pct + 3.0
+            if (m["rsi"] >= 76.0 and lat_pct >= 15.0) or (surpond and cours >= m["r1"] * 0.99):
+                q_all = max(1, int(round(qte * 0.25)))
+                px_v = round(max(cours, m["r1"]), 3 if cours < 10 else 2)
+                motif_v = f"Allègement surpond. ({poids:.1f}%)" if surpond else f"Prise profit RSI {m['rsi']:.0f} ({lat_pct:+.0f}%)"
+                nouveaux_ordres.append({
+                    "sens": "VENTE", "ticker": tk, "nom": NOMS_VALEURS.get(tk, tk),
+                    "qte": q_all, "prix_limite": px_v, "montant": round(q_all * px_v, 2),
+                    "expiration": exp_date, "motif": motif_v,
+                })
 
-    # 2. ACHATS S1 / S2 sur l'univers PEA (tendance saine > MM200, qualité != D)
+    # 2. ACHATS CŒUR-SATELLITE
     candidats = []
     for tk in UNIVERS_PEA:
-        if tk not in market:
-            continue
-        # Évite de dupliquer CW8 et WPEA sur le même indice (privilégie WPEA.PA en live)
-        if tk == "CW8.PA":
+        if tk not in market or tk == "CW8.PA":
             continue
         m = market[tk]
         cours = m["cours"]
-        if m["ecart_mm200"] <= 0:
-            continue  # Verrou anti-couteau qui tombe
-
-        is_etf = tk in ETF_TICKERS
-        f_info = fond_map.get(tk) or {}
-        fact_f = 1.0 if is_etf else float(f_info.get("facteur_tranche", 1.0))
-        if fact_f <= 0.0:
-            continue  # Note D bloquée à l'achat
-
+        cat_lbl, bud_cible, plafond_pct = profil_risque(tk)
         pos = state["positions"].get(tk)
         valo_act = (int(pos["qte"]) * cours) if pos else 0.0
         poids_act = valo_act / total_pea * 100.0
-        cat_lbl, bud_cible, plafond_pct = profil_risque(tk)
-        if poids_act >= plafond_pct - 0.3:
-            continue
-
-        rsi_cap = 62.0 if mode_safe_s2 else 68.0
-        sniper = m["signal_sniper"]
-        renfort_etf = is_etf and m["ecart_mm200"] <= 1.5 and m["rsi"] <= 42.0
-        appui_s1 = (m["s1"] * 0.985 <= cours <= m["s1"] * 1.015) and m["rsi"] < rsi_cap
-        appui_s2 = (m["s2"] * 0.985 <= cours <= m["s2"] * 1.02) and m["rsi"] < 65.0
-
-        # Aussi : déploiement initial discipliné sur ETF Cœur si cash > 70 % du PEA
-        deploiement_etf = is_etf and tk in ETF_COEUR and (state["cash"] / total_pea) > 0.70 and m["rsi"] < 65.0
-
-        if not (sniper or renfort_etf or appui_s1 or appui_s2 or deploiement_etf):
+        if poids_act >= plafond_pct - 0.5:
             continue
 
         mc = mc_map.get(tk) or {}
-        niv = "S2" if (mode_safe_s2 or appui_s2) else "S1"
-        piv_brut = m["s2"] if niv == "S2" else m["s1"]
-        marge = 0.004 if piv_brut < 10.0 else 0.01
-        dec = 3 if piv_brut < 10.0 else 2
-        px_lim = round(min(cours, piv_brut + marge), dec)
-        if px_lim <= 0:
-            continue
+        if tk in ETF_COEUR:
+            if poids_coeur >= PLAFOND_POCHE_COEUR_PCT:
+                continue
+            if jours_depuis(state["last_buy_date"].get(tk), date_ref) < COOLDOWN_ACHAT_ETF_J:
+                continue
 
-        if sniper:
-            motif = f"Sniper Fibo 61,8 % ({niv})"
-        elif renfort_etf:
-            motif = f"Renfort ETF MM200 ({niv})"
-        elif deploiement_etf and not (appui_s1 or appui_s2):
-            motif = f"Déploiement ETF Cœur ({niv})"
+            vautour_etf = (m["rsi"] <= 38.0) or (m["ecart_mm200"] < 0 and m["rsi"] <= 45.0) or (mode_safe_s2 and cours <= m["s2"] * 1.015)
+            besoin_coeur = (poids_coeur < 62.0 and cash_pct_now > 12.0 and m["rsi"] < 66.0)
+            appui_s1 = (m["ecart_mm200"] > 0 and m["s1"] * 0.985 <= cours <= m["s1"] * 1.012 and m["rsi"] < 62.0)
+
+            if not (vautour_etf or besoin_coeur or appui_s1):
+                continue
+
+            if vautour_etf:
+                niv = "S2" if (m["s2"] < cours * 0.995) else "S1"
+                piv_b = m["s2"] if niv == "S2" else m["s1"]
+                bud_c = bud_cible * 1.40
+                motif = f"Vautour ETF Cœur ({niv}, RSI {m['rsi']:.0f})"
+                prio = 0
+            elif besoin_coeur:
+                niv = "S2" if mode_safe_s2 else "S1"
+                piv_b = m["s2"] if niv == "S2" else m["s1"]
+                bud_c = bud_cible * (1.5 if cash_pct_now > 40.0 else 1.0)
+                motif = f"Construction Cœur ETF ({niv})"
+                prio = 1
+            else:
+                niv = "S2" if mode_safe_s2 else "S1"
+                piv_b = m["s2"] if niv == "S2" else m["s1"]
+                bud_c = bud_cible
+                motif = f"Renfort Cœur ETF ({niv})"
+                prio = 2
+
+            marge = 0.004 if piv_b < 10.0 else 0.01
+            px_lim = round(min(cours, piv_b + marge), 3 if piv_b < 10.0 else 2)
+            if px_lim <= 0:
+                continue
+            candidats.append({
+                "prio": prio, "sniper": False, "pareto": bool(mc.get("pareto_optimal")),
+                "fusee": bool(mc.get("est_fusee")), "rsi": m["rsi"], "ticker": tk,
+                "prix_limite": px_lim, "bud_cible": round(bud_c, 2), "plafond_pct": plafond_pct,
+                "valo_act": valo_act, "motif": motif, "niveau": niv, "is_vautour": vautour_etf,
+            })
         else:
-            motif = f"Appui {niv} (RSI {m['rsi']:.0f})"
+            if poids_sat >= PLAFOND_POCHE_SAT_PCT or m["ecart_mm200"] <= 0:
+                continue
+            if jours_depuis(state["last_buy_date"].get(tk), date_ref) < COOLDOWN_ACHAT_SAT_J:
+                continue
 
-        candidats.append({
-            "ticker": tk,
-            "sniper": sniper,
-            "pareto": bool(mc.get("pareto_optimal")),
-            "fusee": bool(mc.get("est_fusee")),
-            "rsi": m["rsi"],
-            "prix_limite": px_lim,
-            "bud_cible": round(bud_cible * fact_f, 2),
-            "plafond_pct": plafond_pct,
-            "valo_act": valo_act,
-            "motif": motif,
-            "niveau": niv,
-            "cat_lbl": cat_lbl,
-        })
+            is_etf = tk in ETF_TICKERS
+            f_info = fond_map.get(tk) or {}
+            fact_f = 1.0 if is_etf else float(f_info.get("facteur_tranche", 1.0))
+            if fact_f <= 0.0:
+                continue
 
-    # Tri identique à main.py V52 : Sniper > Pareto > Fusée > RSI bas
+            sniper = m["signal_sniper"]
+            appui_s2 = (m["s2"] * 0.985 <= cours <= m["s2"] * 1.015) and m["rsi"] < 55.0
+            appui_s1 = (not mode_safe_s2) and (m["s1"] * 0.985 <= cours <= m["s1"] * 1.010) and m["rsi"] < 58.0
+            if not (sniper or appui_s2 or appui_s1):
+                continue
+
+            niv = "S2" if (mode_safe_s2 or appui_s2) else "S1"
+            piv_b = m["s2"] if niv == "S2" else m["s1"]
+            marge = 0.004 if piv_b < 10.0 else 0.01
+            px_lim = round(min(cours, piv_b + marge), 3 if piv_b < 10.0 else 2)
+            if px_lim <= 0:
+                continue
+
+            motif = f"Sniper Satellite ({niv})" if sniper else f"Appui Satellite {niv} (RSI {m['rsi']:.0f})"
+            candidats.append({
+                "prio": 0 if sniper else 3, "sniper": sniper, "pareto": bool(mc.get("pareto_optimal")),
+                "fusee": bool(mc.get("est_fusee")), "rsi": m["rsi"], "ticker": tk,
+                "prix_limite": px_lim, "bud_cible": round(bud_cible * fact_f, 2), "plafond_pct": plafond_pct,
+                "valo_act": valo_act, "motif": motif, "niveau": niv, "is_vautour": sniper,
+            })
+
     candidats.sort(key=lambda c: (
-        0 if c["sniper"] else 1,
+        c["prio"],
         0 if c["pareto"] else 1,
         0 if c["fusee"] else 1,
         c["rsi"],
     ))
 
+    reserve_calme = (RESERVE_CASH_CALME_PCT / 100.0) * total_pea if not mode_safe_s2 else 0.0
     cash_dispo = float(state["cash"])
     nb_achats = 0
     for c in candidats:
         if nb_achats >= MAX_ORDRES_ACHAT_SIMULTANES:
             break
+        plancher_cash = 0.0 if c["is_vautour"] else reserve_calme
+        dispo = max(0.0, cash_dispo - plancher_cash) * 0.99
         marge_plaf = max(0.0, (c["plafond_pct"] / 100.0) * total_pea - c["valo_act"])
-        # Garde une petite réserve de 1 % pour couvrir courtage + TTF
-        bud_eff = min(c["bud_cible"], cash_dispo * 0.99, marge_plaf)
+        bud_eff = min(c["bud_cible"], dispo, marge_plaf)
         qte = int(bud_eff // c["prix_limite"])
         if qte < 1:
             continue
@@ -853,15 +850,9 @@ def generer_ordres_prochaine_seance(
         cash_dispo -= montant * 1.006
         nb_achats += 1
         nouveaux_ordres.append({
-            "sens": "ACHAT",
-            "ticker": c["ticker"],
-            "nom": NOMS_VALEURS.get(c["ticker"], c["ticker"]),
-            "qte": qte,
-            "prix_limite": c["prix_limite"],
-            "montant": montant,
-            "expiration": exp_date,
-            "motif": c["motif"],
-            "niveau": c["niveau"],
+            "sens": "ACHAT", "ticker": c["ticker"], "nom": NOMS_VALEURS.get(c["ticker"], c["ticker"]),
+            "qte": qte, "prix_limite": c["prix_limite"], "montant": montant,
+            "expiration": exp_date, "motif": c["motif"], "niveau": c["niveau"],
         })
 
     return nouveaux_ordres
@@ -889,6 +880,8 @@ def run_paper_session(reset: bool = False, refresh_quant: bool = False) -> int:
     print(f"🤖 PEA Paper Lab ({VERSION}) — {now:%d/%m/%Y %H:%M} (Paris)")
 
     vix_val, vix_txt = recuperer_vix()
+    print(f"🌡 VIX récupéré : {vix_val} ({vix_txt})")
+
     market: dict[str, dict] = {}
     for tk in UNIVERS_PEA:
         df = telecharger_histo(tk, period="2y", auto_adjust=False)
@@ -915,25 +908,28 @@ def run_paper_session(reset: bool = False, refresh_quant: bool = False) -> int:
         print(f"🆕 Portefeuille virtuel initialisé à {CAPITAL_INITIAL:,.2f} € ({date_iso}).")
     else:
         state = charger_json(PORTFOLIO_FILE, None)
+        state.setdefault("last_buy_date", {})
+        state.setdefault("last_trim_date", {})
+        state["version"] = VERSION
         equity = charger_json(EQUITY_FILE, [])
         trades = charger_json(TRADES_FILE, [])
 
     deja_traite = (state.get("last_date") == date_iso)
     if not deja_traite:
-        # 1. Exécute les ordres limites de la veille sur la bougie du jour
         if state.get("last_date") is not None:
             executer_ordres_du_jour(state, market, date_ref, trades)
             crediter_dividendes_du_jour(state, market, date_ref, trades)
-
-        # 2. Pose les nouveaux ordres limites pour la séance suivante
         state["pending_orders"] = generer_ordres_prochaine_seance(
             state, market, fond_map, mc_map, vix_val, date_ref,
         )
         state["last_date"] = date_iso
     else:
-        print(f"ℹ Séance {date_iso} déjà enregistrée — rafraîchissement du tableau de bord uniquement.")
+        # Si on met à jour vers V2.0 le même jour, on régénère proprement le carnet V2.0 si aucune position n'a changé
+        state["pending_orders"] = generer_ordres_prochaine_seance(
+            state, market, fond_map, mc_map, vix_val, date_ref,
+        )
+        print(f"ℹ Séance {date_iso} déjà enregistrée — carnet et tableau de bord rafraîchis en {VERSION}.")
 
-    # 3. Valorisation & Benchmarks
     valo_titres = 0.0
     pos_rows = []
     for tk, pos in state["positions"].items():
@@ -950,21 +946,13 @@ def run_paper_session(reset: bool = False, refresh_quant: bool = False) -> int:
         mc = mc_map.get(tk) or {}
         f_i = fond_map.get(tk) or {}
         pos_rows.append({
-            "ticker": tk,
-            "nom": NOMS_VALEURS.get(tk, tk),
-            "is_etf": tk in ETF_TICKERS,
-            "qte": qte,
-            "pru": round(pru, 3 if pru < 10 else 2),
-            "cours": round(cours, 3 if cours < 10 else 2),
-            "var_jour": m["var_jour"],
-            "valo": valo,
-            "latent_eur": lat_eur,
-            "latent_pct": lat_pct,
-            "rsi": m["rsi"],
-            "ecart_mm200": m["ecart_mm200"],
-            "fond_note": "ETF" if tk in ETF_TICKERS else f_i.get("note", "—"),
-            "pareto": bool(mc.get("pareto_optimal")),
-            "fusee": bool(mc.get("est_fusee")),
+            "ticker": tk, "nom": NOMS_VALEURS.get(tk, tk), "is_etf": tk in ETF_TICKERS,
+            "is_coeur": tk in ETF_COEUR, "qte": qte,
+            "pru": round(pru, 3 if pru < 10 else 2), "cours": round(cours, 3 if cours < 10 else 2),
+            "var_jour": m["var_jour"], "valo": valo, "latent_eur": lat_eur, "latent_pct": lat_pct,
+            "rsi": m["rsi"], "ecart_mm200": m["ecart_mm200"],
+            "fond_note": ("CŒUR" if tk in ETF_COEUR else ("ETF" if tk in ETF_TICKERS else f_i.get("note", "—"))),
+            "pareto": bool(mc.get("pareto_optimal")), "fusee": bool(mc.get("est_fusee")),
             "krach_gpd": bool(mc.get("eligible_achat") and mc.get("px_krach_gpd") and cours <= mc["px_krach_gpd"]),
         })
 
@@ -983,24 +971,16 @@ def run_paper_session(reset: bool = False, refresh_quant: bool = False) -> int:
     cac_pct = round((cac_eur / CAPITAL_INITIAL - 1.0) * 100.0, 2)
     cash_pct = round((state["cash"] / total_pea * 100.0), 1) if total_pea > 0 else 100.0
 
-    # Mise à jour courbe d'équité (1 point par séance)
     point = {
-        "date": date_iso,
-        "bot_eur": total_pea,
-        "bot_pct": bot_pct,
-        "world_eur": world_eur,
-        "world_pct": world_pct,
-        "cac_eur": cac_eur,
-        "cac_pct": cac_pct,
-        "cash_pct": cash_pct,
-        "vix": vix_val,
+        "date": date_iso, "bot_eur": total_pea, "bot_pct": bot_pct,
+        "world_eur": world_eur, "world_pct": world_pct, "cac_eur": cac_eur, "cac_pct": cac_pct,
+        "cash_pct": cash_pct, "vix": vix_val,
         "mode": "SAFE_S2" if (vix_val is not None and vix_val >= VIX_SEUIL_SAFE) else "STD_S1",
     }
     equity = [e for e in equity if e.get("date") != date_iso]
     equity.append(point)
     equity.sort(key=lambda e: e["date"])
 
-    # Recalcule le drawdown courant & max sur l'historique live
     peak_bot, peak_w, peak_c = CAPITAL_INITIAL, CAPITAL_INITIAL, CAPITAL_INITIAL
     max_dd_bot = 0.0
     for e in equity:
@@ -1022,50 +1002,29 @@ def run_paper_session(reset: bool = False, refresh_quant: bool = False) -> int:
         ecart = round((o["prix_limite"] / cours - 1.0) * 100.0, 2) if cours > 0 else None
         mc = mc_map.get(o["ticker"]) or {}
         orders_view.append({
-            **o,
-            "cours": round(cours, 3 if cours < 10 else 2),
-            "ecart_pct": ecart,
+            **o, "cours": round(cours, 3 if cours < 10 else 2), "ecart_pct": ecart,
             "proba_mc": evaluer_proba_mc(o["prix_limite"], o["sens"], mc),
-            "pareto": bool(mc.get("pareto_optimal")),
-            "fusee": bool(mc.get("est_fusee")),
+            "pareto": bool(mc.get("pareto_optimal")), "fusee": bool(mc.get("est_fusee")),
         })
 
     win_rate = round((state["nb_wins"] / state["nb_closed"] * 100.0), 1) if state["nb_closed"] > 0 else None
     dashboard = {
-        "version": VERSION,
-        "updated_at": now.isoformat(timespec="seconds"),
-        "last_date": date_iso,
-        "start_date": state["start_date"],
-        "nb_sessions": len(equity),
+        "version": VERSION, "updated_at": now.isoformat(timespec="seconds"),
+        "last_date": date_iso, "start_date": state["start_date"], "nb_sessions": len(equity),
         "kpi": {
-            "capital_initial": CAPITAL_INITIAL,
-            "total_pea": total_pea,
-            "bot_pct": bot_pct,
-            "world_eur": world_eur,
-            "world_pct": world_pct,
-            "cac_eur": cac_eur,
-            "cac_pct": cac_pct,
-            "alpha_world_pct": round(bot_pct - world_pct, 2),
-            "alpha_cac_pct": round(bot_pct - cac_pct, 2),
-            "cash": round(state["cash"], 2),
-            "cash_pct": cash_pct,
-            "cash_engage": cash_engage,
-            "cash_libre": cash_libre,
-            "max_dd_pct": round(max_dd_bot, 2),
-            "total_fees": state["total_fees"],
-            "total_ttf": state["total_ttf"],
-            "total_dividends": state["total_dividends"],
-            "realized_pnl": state["realized_pnl"],
-            "nb_trades": state["nb_trades"],
-            "win_rate_pct": win_rate,
-            "vix": vix_val,
-            "vix_txt": vix_txt,
+            "capital_initial": CAPITAL_INITIAL, "total_pea": total_pea, "bot_pct": bot_pct,
+            "world_eur": world_eur, "world_pct": world_pct, "cac_eur": cac_eur, "cac_pct": cac_pct,
+            "alpha_world_pct": round(bot_pct - world_pct, 2), "alpha_cac_pct": round(bot_pct - cac_pct, 2),
+            "cash": round(state["cash"], 2), "cash_pct": cash_pct,
+            "cash_engage": cash_engage, "cash_libre": cash_libre, "max_dd_pct": round(max_dd_bot, 2),
+            "total_fees": state["total_fees"], "total_ttf": state["total_ttf"],
+            "total_dividends": state["total_dividends"], "realized_pnl": state["realized_pnl"],
+            "nb_trades": state["nb_trades"], "win_rate_pct": win_rate,
+            "vix": vix_val, "vix_txt": vix_txt,
             "mode_safe_s2": bool(vix_val is not None and vix_val >= VIX_SEUIL_SAFE),
         },
-        "positions": pos_rows,
-        "pending_orders": orders_view,
-        "recent_trades": list(reversed(trades[-40:])),
-        "equity_curve": equity,
+        "positions": pos_rows, "pending_orders": orders_view,
+        "recent_trades": list(reversed(trades[-40:])), "equity_curve": equity,
     }
 
     sauvegarder_json(PORTFOLIO_FILE, state)
@@ -1074,15 +1033,14 @@ def run_paper_session(reset: bool = False, refresh_quant: bool = False) -> int:
     sauvegarder_json(DASHBOARD_FILE, dashboard)
 
     print(
-        f"✅ Séance {date_iso} terminée : PEA Virtuel {total_pea:,.2f} € ({bot_pct:+.2f} %) | "
-        f"World {world_pct:+.2f} % | CAC {cac_pct:+.2f} % | "
-        f"{len(pos_rows)} positions | {len(orders_view)} ordres en carnet."
+        f"✅ Séance {date_iso} terminée ({VERSION}) : PEA Virtuel {total_pea:,.2f} € ({bot_pct:+.2f} %) | "
+        f"VIX {vix_val} | {len(pos_rows)} positions | {len(orders_view)} ordres en carnet."
     )
     return 0
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Moteur Paper Trading PEA 150 000 € (Tryhard Safe V52)")
+    parser = argparse.ArgumentParser(description="Moteur Paper Trading PEA 150 000 € (Cœur-Satellite V2.0)")
     parser.add_argument("--reset", action="store_true", help="Réinitialise le PEA virtuel à 150 000 €")
     parser.add_argument("--refresh-quant", action="store_true", help="Force le recalcul des caches Fondamentaux & Monte-Carlo/Pareto")
     args = parser.parse_args()
