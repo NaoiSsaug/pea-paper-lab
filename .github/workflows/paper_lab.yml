@@ -1,0 +1,90 @@
+name: PEA Paper Lab — Live 2027 & Backtest 10 ans (Autonome)
+
+on:
+  schedule:
+    # Lundi au vendredi à 17h20 UTC (18h20 Paris hiver / 19h20 été)
+    - cron: '20 17 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      run_backtest:
+        description: 'Recalculer le Backtest Historique 10 ans (2016–2026)'
+        required: false
+        default: true
+        type: boolean
+      refresh_quant:
+        description: 'Forcer la mise à jour des caches Fondamentaux & Monte-Carlo/Pareto'
+        required: false
+        default: false
+        type: boolean
+      reset_portfolio:
+        description: '⚠️ Réinitialiser le PEA virtuel à 150 000 € (utile pour démarrer pile le 02/01/2027)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pea-paper-lab-state
+  cancel-in-progress: false
+
+jobs:
+  update-paper-lab:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout du dépôt public
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Configuration Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Installation dépendances légères (yfinance, pandas, numpy)
+        run: |
+          python -m pip install --upgrade pip
+          pip install yfinance pandas numpy
+
+      - name: Backtest Historique 10 ans (auto au 1er run ou à la demande)
+        env:
+          RUN_BT: ${{ inputs.run_backtest }}
+        run: |
+          if [ "$RUN_BT" = "true" ] || [ ! -f "data/backtest_10y.json" ]; then
+            echo "📊 Lancement du Backtest Historique 10 ans (2016–2026)..."
+            python backtest_10y.py
+          else
+            echo "ℹ data/backtest_10y.json déjà présent — étape sautée."
+          fi
+
+      - name: Exécution Moteur Paper Trading Live 150 000 € (Tryhard Safe V52)
+        env:
+          RESET_PF: ${{ inputs.reset_portfolio }}
+          REFRESH_Q: ${{ inputs.refresh_quant }}
+        run: |
+          ARGS=""
+          if [ "$RESET_PF" = "true" ]; then
+            ARGS="$ARGS --reset"
+          fi
+          if [ "$REFRESH_Q" = "true" ]; then
+            ARGS="$ARGS --refresh-quant"
+          fi
+          python paper_engine.py $ARGS
+
+      - name: Publication des données sur GitHub (mise à jour GitHub Pages)
+        run: |
+          if [ -n "$(git status --porcelain data/)" ]; then
+            git config user.name "PEA Paper Lab Bot"
+            git config user.email "pea-paper-lab@users.noreply.github.com"
+            git add data/
+            git commit -m "chore(data): mise a jour Paper Lab PEA [skip ci]"
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" || true
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Aucun changement dans data/"
+          fi
