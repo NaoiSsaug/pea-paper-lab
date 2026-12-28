@@ -1,0 +1,150 @@
+{
+  "updated_date": "2026-12-28",
+  "entreprises": {
+    "AI.PA": {
+      "note": "A",
+      "score": 89,
+      "facteur_tranche": 1.0
+    },
+    "AIR.PA": {
+      "note": "A",
+      "score": 88,
+      "facteur_tranche": 1.0
+    },
+    "MC.PA": {
+      "note": "A",
+      "score": 98,
+      "facteur_tranche": 1.0
+    },
+    "OR.PA": {
+      "note": "A",
+      "score": 98,
+      "facteur_tranche": 1.0
+    },
+    "RMS.PA": {
+      "note": "A",
+      "score": 96,
+      "facteur_tranche": 1.0
+    },
+    "SAN.PA": {
+      "note": "A",
+      "score": 95,
+      "facteur_tranche": 1.0
+    },
+    "TTE.PA": {
+      "note": "A",
+      "score": 98,
+      "facteur_tranche": 1.0
+    },
+    "DG.PA": {
+      "note": "A",
+      "score": 86,
+      "facteur_tranche": 1.0
+    },
+    "HO.PA": {
+      "note": "A",
+      "score": 98,
+      "facteur_tranche": 1.0
+    },
+    "BNP.PA": {
+      "note": "A",
+      "score": 83,
+      "facteur_tranche": 1.0
+    },
+    "ACA.PA": {
+      "note": "A",
+      "score": 83,
+      "facteur_tranche": 1.0
+    },
+    "CS.PA": {
+      "note": "B",
+      "score": 67,
+      "facteur_tranche": 1.0
+    },
+    "ENGI.PA": {
+      "note": "C",
+      "score": 57,
+      "facteur_tranche": 0.5
+    },
+    "SGO.PA": {
+      "note": "A",
+      "score": 85,
+      "facteur_tranche": 1.0
+    },
+    "BN.PA": {
+      "note": "A",
+      "score": 79,
+      "facteur_tranche": 1.0
+    },
+    "CAP.PA": {
+      "note": "A",
+      "score": 89,
+      "facteur_tranche": 1.0
+    },
+    "STMPA.PA": {
+      "note": "A",
+      "score": 80,
+      "facteur_tranche": 1.0
+    },
+    "STLAP.PA": {
+      "note": "D",
+      "score": 16,
+      "facteur_tranche": 0.0
+    },
+    "ORA.PA": {
+      "note": "A",
+      "score": 89,
+      "facteur_tranche": 1.0
+    },
+    "CA.PA": {
+      "note": "B",
+      "score": 68,
+      "facteur_tranche": 1.0
+    },
+    "SCR.PA": {
+      "note": "B",
+      "score": 63,
+      "facteur_tranche": 1.0
+    },
+    "ML.PA": {
+      "note": "C",
+      "score": 54,
+      "facteur_tranche": 0.5
+    },
+    "AC.PA": {
+      "note": "C",
+      "score": 57,
+      "facteur_tranche": 0.5
+    },
+    "NEX.PA": {
+      "note": "B",
+      "score": 60,
+      "facteur_tranche": 1.0
+    },
+    "SPIE.PA": {
+      "note": "A",
+      "score": 79,
+      "facteur_tranche": 1.0
+    },
+    "BVI.PA": {
+      "note": "B",
+      "score": 72,
+      "facteur_tranche": 1.0
+    },
+    "SW.PA": {
+      "note": "B",
+      "score": 72,
+      "facteur_tranche": 1.0
+    },
+    "VIE.PA": {
+      "note": "B",
+      "score": 64,
+      "facteur_tranche": 1.0
+    },
+    "FDJU.PA": {
+      "note": "B",
+      "score": 63,
+      "facteur_tranche": 1.0
+    }
+  }
+}

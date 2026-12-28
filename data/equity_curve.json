@@ -1,0 +1,17 @@
+[
+  {
+    "date": "2026-12-28",
+    "bot_eur": 150000.0,
+    "bot_pct": 0.0,
+    "world_eur": 150000.0,
+    "world_pct": 0.0,
+    "cac_eur": 150000.01,
+    "cac_pct": 0.0,
+    "cash_pct": 100.0,
+    "vix": null,
+    "mode": "STD_S1",
+    "dd_bot_pct": 0.0,
+    "dd_world_pct": 0.0,
+    "dd_cac_pct": 0.0
+  }
+]
