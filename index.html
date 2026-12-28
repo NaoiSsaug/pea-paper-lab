@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>if(typeof Chart==="undefined"){document.write('<script src="https://unpkg.com/chart.js@4.4.3/dist/chart.umd.min.js"><\/script>');}</script>
   <style>
     :root {
       --bg-page: #0B101B;
@@ -337,7 +338,7 @@
   </section>
 
   <footer>
-    PEA Paper Lab · Projet éducatif &amp; expérimental open-source · Données publiques Yahoo Finance · Aucun conseil financier · 0 €/mois sur GitHub Pages
+    PEA Paper Lab · Projet éducatif &amp; expérimental open-source · Données publiques Yahoo Finance · Aucun conseil financier · 0 €/mois sur GitHub Pages · UI v1.1
   </footer>
 </div>
 
@@ -353,6 +354,22 @@ let currentWin = '10y';
 
 function destroyChart(id) {
   if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function safeChart(key, canvasId, config) {
+  destroyChart(key);
+  const el = document.getElementById(canvasId);
+  if (!el) return;
+  if (typeof Chart === 'undefined') {
+    const p = el.parentElement;
+    if (p) p.innerHTML = '<div class="empty-state" style="padding:20px;">Graphique indisponible (CDN Chart.js bloqué sur ce réseau). Les tableaux ci-dessous restent complets.</div>';
+    return;
+  }
+  try {
+    charts[key] = new Chart(el, config);
+  } catch (e) {
+    console.error('Chart error', key, e);
+  }
 }
 
 const commonChartOpts = (isPct = false) => ({
@@ -453,8 +470,7 @@ function renderLive(d) {
   const eq = d.equity_curve || [];
   const labels = eq.map(x => x.date);
 
-  destroyChart('live-eq');
-  charts['live-eq'] = new Chart(document.getElementById('chart-live-eq'), {
+  safeChart('live-eq', 'chart-live-eq', {
     type: 'line',
     data: {
       labels,
@@ -467,8 +483,7 @@ function renderLive(d) {
     options: commonChartOpts(false)
   });
 
-  destroyChart('live-dd');
-  charts['live-dd'] = new Chart(document.getElementById('chart-live-dd'), {
+  safeChart('live-dd', 'chart-live-dd', {
     type: 'line',
     data: {
       labels,
@@ -577,8 +592,7 @@ function renderBacktestWindow(winKey) {
   const ser = w.series || [];
   const lbls = ser.map(x => x.date);
 
-  destroyChart('bt-eq');
-  charts['bt-eq'] = new Chart(document.getElementById('chart-bt-eq'), {
+  safeChart('bt-eq', 'chart-bt-eq', {
     type: 'line',
     data: {
       labels: lbls,
@@ -591,8 +605,7 @@ function renderBacktestWindow(winKey) {
     options: commonChartOpts(false)
   });
 
-  destroyChart('bt-dd');
-  charts['bt-dd'] = new Chart(document.getElementById('chart-bt-dd'), {
+  safeChart('bt-dd', 'chart-bt-dd', {
     type: 'line',
     data: {
       labels: lbls,
@@ -622,22 +635,36 @@ function renderBacktestWindow(winKey) {
       </tr>`).join('');
 }
 
+function dataUrl(rel) {
+  const base = window.location.href.split('#')[0].split('?')[0];
+  const dir = base.endsWith('/') ? base : (base.endsWith('.html') ? base.slice(0, base.lastIndexOf('/') + 1) : base + '/');
+  return `${dir}${rel}?t=${Date.now()}`;
+}
+
 async function boot() {
-  const ts = Date.now();
+  const urlLive = dataUrl('data/dashboard_live.json');
   try {
-    const rLive = await fetch(`data/dashboard_live.json?t=${ts}`);
-    if (!rLive.ok) throw new Error('missing');
-    renderLive(await rLive.json());
-  } catch {
+    const rLive = await fetch(urlLive, { cache: 'no-store' });
+    if (!rLive.ok) throw new Error(`HTTP ${rLive.status} sur ${urlLive.split('?')[0]}`);
+    const txtLive = await rLive.text();
+    const parsedLive = JSON.parse(txtLive);
+    renderLive(parsedLive);
+  } catch (err) {
     document.getElementById('live-content').style.display = 'none';
-    document.getElementById('live-empty').style.display = 'block';
-    document.getElementById('header-pills').innerHTML = `<span class="pill gold">En attente 1er run</span>`;
+    const box = document.getElementById('live-empty');
+    box.style.display = 'block';
+    box.innerHTML = `<h3 style="color:#F8FAFC;margin-top:0;">Données Live introuvables ou illisibles</h3>
+      <p style="margin:6px 0;">Vérifiez que le workflow <strong>PEA Paper Lab</strong> a bien exécuté l'étape <em>Déploiement automatique sur GitHub Pages</em>.</p>
+      <p style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#FBBF24;word-break:break-all;">Diagnostic : ${String(err && err.message ? err.message : err)}</p>`;
+    document.getElementById('header-pills').innerHTML = `<span class="pill gold">En attente données</span>`;
   }
 
+  const urlBt = dataUrl('data/backtest_10y.json');
   try {
-    const rBt = await fetch(`data/backtest_10y.json?t=${ts}`);
-    if (!rBt.ok) throw new Error('missing');
-    btDataGlobal = await rBt.json();
+    const rBt = await fetch(urlBt, { cache: 'no-store' });
+    if (!rBt.ok) throw new Error(`HTTP ${rBt.status} sur ${urlBt.split('?')[0]}`);
+    const txtBt = await rBt.text();
+    btDataGlobal = JSON.parse(txtBt);
     document.getElementById('bt-empty').style.display = 'none';
     document.getElementById('bt-content').style.display = 'block';
     const m = btDataGlobal.methodologie || {};
@@ -647,9 +674,13 @@ async function boot() {
       <ul>${(m.limites || []).map(l => `<li>${l}</li>`).join('')}</ul>
     `;
     renderBacktestWindow(currentWin);
-  } catch {
+  } catch (err) {
     document.getElementById('bt-content').style.display = 'none';
-    document.getElementById('bt-empty').style.display = 'block';
+    const box = document.getElementById('bt-empty');
+    box.style.display = 'block';
+    box.innerHTML = `<h3 style="color:#F8FAFC;margin-top:0;">Backtest 10 ans introuvable ou illisible</h3>
+      <p style="margin:6px 0;">Lancez le workflow en cochant <strong>Recalculer le Backtest Historique 10 ans</strong>.</p>
+      <p style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#FBBF24;word-break:break-all;">Diagnostic : ${String(err && err.message ? err.message : err)}</p>`;
   }
 }
 
