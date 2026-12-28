@@ -1,5 +1,5 @@
 {
-  "version": "PAPER-V1.0 (Tryhard Safe V52)",
+  "version": "PAPER-V2.0 (Cœur-Satellite V52)",
   "start_date": "2026-12-28",
   "last_date": "2026-12-28",
   "capital_initial": 150000.0,
@@ -8,90 +8,57 @@
   "pending_orders": [
     {
       "sens": "ACHAT",
-      "ticker": "OR.PA",
-      "nom": "L'Oréal",
-      "qte": 4,
-      "prix_limite": 449.64,
-      "montant": 1798.56,
-      "expiration": "2027-01-04",
-      "motif": "Appui S1 (RSI 56)",
-      "niveau": "S1"
-    },
-    {
-      "sens": "ACHAT",
       "ticker": "WPEA.PA",
       "nom": "iShares MSCI World PEA",
-      "qte": 418,
+      "qte": 1046,
       "prix_limite": 7.164,
-      "montant": 2994.55,
+      "montant": 7493.54,
       "expiration": "2027-01-04",
-      "motif": "Appui S1 (RSI 61)",
+      "motif": "Construction Cœur ETF (S1)",
       "niveau": "S1"
-    },
-    {
-      "sens": "ACHAT",
-      "ticker": "AC.PA",
-      "nom": "Accor",
-      "qte": 20,
-      "prix_limite": 49.66,
-      "montant": 993.2,
-      "expiration": "2027-01-04",
-      "motif": "Appui S1 (RSI 53)",
-      "niveau": "S1"
-    },
-    {
-      "sens": "ACHAT",
-      "ticker": "RS2K.PA",
-      "nom": "Amundi Russell 2000",
-      "qte": 4,
-      "prix_limite": 374.38,
-      "montant": 1497.52,
-      "expiration": "2027-01-04",
-      "motif": "Appui S2 (RSI 55)",
-      "niveau": "S2"
-    },
-    {
-      "sens": "ACHAT",
-      "ticker": "PTPXE.PA",
-      "nom": "Amundi Topix Japon",
-      "qte": 38,
-      "prix_limite": 39.29,
-      "montant": 1493.02,
-      "expiration": "2027-01-04",
-      "motif": "Appui S2 (RSI 55)",
-      "niveau": "S2"
     },
     {
       "sens": "ACHAT",
       "ticker": "PUST.PA",
       "nom": "Amundi Nasdaq-100",
-      "qte": 29,
+      "qte": 50,
       "prix_limite": 103.31,
-      "montant": 2995.99,
+      "montant": 5165.5,
       "expiration": "2027-01-04",
-      "motif": "Appui S1 (RSI 58)",
+      "motif": "Construction Cœur ETF (S1)",
       "niveau": "S1"
     },
     {
       "sens": "ACHAT",
       "ticker": "ETZ.PA",
       "nom": "BNP Stoxx 600",
-      "qte": 139,
+      "qte": 208,
       "prix_limite": 21.55,
-      "montant": 2995.45,
+      "montant": 4482.4,
       "expiration": "2027-01-04",
-      "motif": "Appui S1 (RSI 60)",
+      "motif": "Construction Cœur ETF (S1)",
       "niveau": "S1"
     },
     {
       "sens": "ACHAT",
-      "ticker": "CAP.PA",
-      "nom": "Capgemini",
-      "qte": 15,
-      "prix_limite": 127.99,
-      "montant": 1919.85,
+      "ticker": "ESE.PA",
+      "nom": "BNP S&P 500 PEA",
+      "qte": 194,
+      "prix_limite": 34.75,
+      "montant": 6741.5,
       "expiration": "2027-01-04",
-      "motif": "Appui S1 (RSI 60)",
+      "motif": "Construction Cœur ETF (S1)",
+      "niveau": "S1"
+    },
+    {
+      "sens": "ACHAT",
+      "ticker": "C40.PA",
+      "nom": "Amundi CAC 40",
+      "qte": 25,
+      "prix_limite": 146.36,
+      "montant": 3659.0,
+      "expiration": "2027-01-04",
+      "motif": "Construction Cœur ETF (S1)",
       "niveau": "S1"
     }
   ],
@@ -107,5 +74,7 @@
     "world_price": 717.05,
     "cac_ticker": "C40.PA",
     "cac_price": 148.6
-  }
+  },
+  "last_buy_date": {},
+  "last_trim_date": {}
 }

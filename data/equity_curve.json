@@ -3,15 +3,15 @@
     "date": "2026-12-28",
     "bot_eur": 150000.0,
     "bot_pct": 0.0,
-    "world_eur": 150079.49,
-    "world_pct": 0.05,
-    "cac_eur": 149959.62,
-    "cac_pct": -0.03,
+    "world_eur": 150023.01,
+    "world_pct": 0.02,
+    "cac_eur": 149798.11,
+    "cac_pct": -0.13,
     "cash_pct": 100.0,
-    "vix": null,
+    "vix": 17.2,
     "mode": "STD_S1",
     "dd_bot_pct": 0.0,
     "dd_world_pct": 0.0,
-    "dd_cac_pct": -0.03
+    "dd_cac_pct": -0.13
   }
 ]
