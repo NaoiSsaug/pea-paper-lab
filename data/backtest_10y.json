@@ -1,6 +1,6 @@
 {
   "version": "BACKTEST-10Y-V1.0",
-  "generated_at": "2026-12-28T09:45:41+01:00",
+  "generated_at": "2026-12-28T09:48:03+01:00",
   "capital_initial": 150000.0,
   "nb_actifs_charges": 36,
   "benchmarks": {
@@ -25,7 +25,7 @@
       "end_date": "2026-12-28",
       "nb_sessions": 2813,
       "bot": {
-        "final_eur": 307783.34,
+        "final_eur": 307781.51,
         "return_pct": 105.19,
         "cagr_pct": 6.65,
         "max_dd_pct": -16.44,
@@ -35,12 +35,12 @@
         "avg_cash_pct": 24.5,
         "nb_trades": 4670,
         "win_rate_pct": 84.4,
-        "total_costs_eur": 22609.54
+        "total_costs_eur": 22609.53
       },
       "world": {
-        "final_eur": 518925.56,
-        "return_pct": 245.95,
-        "cagr_pct": 11.76,
+        "final_eur": 518983.47,
+        "return_pct": 245.99,
+        "cagr_pct": 11.77,
         "max_dd_pct": -33.62,
         "vol_pct": 14.89,
         "sharpe": 0.69,
@@ -333,7 +333,7 @@
         },
         {
           "date": "2016-12-21",
-          "bot_eur": 163337.0,
+          "bot_eur": 163336.0,
           "world_eur": 170934.0,
           "cac_eur": 166115.0,
           "dd_bot": -0.35,
@@ -674,7 +674,7 @@
         },
         {
           "date": "2018-03-09",
-          "bot_eur": 183058.0,
+          "bot_eur": 183057.0,
           "world_eur": 180591.0,
           "cac_eur": 186949.0,
           "dd_bot": -4.2,
@@ -2995,7 +2995,7 @@
         },
         {
           "date": "2026-06-09",
-          "bot_eur": 296016.0,
+          "bot_eur": 296017.0,
           "world_eur": 476089.0,
           "cac_eur": 368488.0,
           "dd_bot": -8.15,
@@ -3160,11 +3160,11 @@
         },
         {
           "date": "2026-12-28",
-          "bot_eur": 307783.0,
-          "world_eur": 518926.0,
+          "bot_eur": 307782.0,
+          "world_eur": 518983.0,
           "cac_eur": 379205.0,
           "dd_bot": -4.5,
-          "dd_world": -0.32,
+          "dd_world": -0.3,
           "dd_cac": -3.67,
           "cash_pct": 30.5,
           "vix": 17.1
@@ -6228,7 +6228,7 @@
           "prix": 28.502,
           "frais": 6.16,
           "ttf": 0.0,
-          "pnl_eur": -924.85,
+          "pnl_eur": -924.84,
           "motif": "Stop MM200 (-7.4%)"
         },
         {
@@ -6335,7 +6335,7 @@
       "end_date": "2022-12-30",
       "nb_sessions": 257,
       "bot": {
-        "final_eur": 131117.34,
+        "final_eur": 131117.35,
         "return_pct": -12.59,
         "cagr_pct": -12.4,
         "max_dd_pct": -16.44,
@@ -6345,7 +6345,7 @@
         "avg_cash_pct": 58.3,
         "nb_trades": 365,
         "win_rate_pct": 64.6,
-        "total_costs_eur": 2308.86
+        "total_costs_eur": 2308.85
       },
       "world": {
         "final_eur": 129081.71,
@@ -9347,8 +9347,8 @@
       "end_date": "2026-12-28",
       "nb_sessions": 507,
       "bot": {
-        "final_eur": 147352.99,
-        "return_pct": -1.76,
+        "final_eur": 147352.11,
+        "return_pct": -1.77,
         "cagr_pct": -0.88,
         "max_dd_pct": -16.44,
         "vol_pct": 10.95,
@@ -9360,9 +9360,9 @@
         "total_costs_eur": 6637.81
       },
       "world": {
-        "final_eur": 186582.44,
-        "return_pct": 24.39,
-        "cagr_pct": 11.48,
+        "final_eur": 186603.26,
+        "return_pct": 24.4,
+        "cagr_pct": 11.49,
         "max_dd_pct": -21.66,
         "vol_pct": 15.05,
         "sharpe": 0.67,
@@ -14946,11 +14946,11 @@
         },
         {
           "date": "2026-12-28",
-          "bot_eur": 147353.0,
-          "world_eur": 186582.0,
+          "bot_eur": 147352.0,
+          "world_eur": 186603.0,
           "cac_eur": 177808.0,
           "dd_bot": -4.5,
-          "dd_world": -0.32,
+          "dd_world": -0.3,
           "dd_cac": -3.67,
           "cash_pct": 30.5,
           "vix": 17.1
