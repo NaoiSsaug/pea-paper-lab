@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PEA Paper Lab — Tryhard Safe V52 (Live 2027 & Backtest 10 ans)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-page: #0B101B;
+      --bg-card: #131B2E;
+      --bg-inner: #0F1626;
+      --border: #22304D;
+      --text: #E2E8F0;
+      --muted: #94A3B8;
+      --dim: #64748B;
+      --gold: #F59E0B;
+      --cyan: #38BDF8;
+      --blue: #3B82F6;
+      --green: #10B981;
+      --red: #EF4444;
+      --purple: #A78BFA;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg-page);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 18px 48px; }
+
+    /* Header */
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+      padding-bottom: 16px; border-bottom: 1.5px solid var(--border); margin-bottom: 18px;
+    }
+    .brand h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: 0.2px; color: #F8FAFC; display: flex; align-items: center; gap: 10px; }
+    .dot-live { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); display: inline-block; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+    .meta-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px;
+      font-size: 12px; font-weight: 600; background: var(--bg-card); border: 1px solid var(--border); color: var(--text);
+    }
+    .pill.gold { border-color: rgba(245,158,11,.45); color: #FBBF24; background: rgba(245,158,11,.12); }
+    .pill.cyan { border-color: rgba(56,189,248,.45); color: var(--cyan); background: rgba(56,189,248,.10); }
+    .pill.green { border-color: rgba(16,185,129,.45); color: #34D399; background: rgba(16,185,129,.12); }
+    .pill.red { border-color: rgba(239,68,68,.45); color: #F87171; background: rgba(239,68,68,.12); }
+
+    /* Main Tabs */
+    .tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    .tab-btn {
+      appearance: none; cursor: pointer; border: 1px solid var(--border); background: var(--bg-card);
+      color: var(--muted); font-family: inherit; font-size: 13.5px; font-weight: 700;
+      padding: 10px 18px; border-radius: 10px; transition: all .18s ease;
+    }
+    .tab-btn:hover { color: #F8FAFC; border-color: #38507E; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(56,189,248,.18), rgba(59,130,246,.14));
+      border-color: var(--cyan); color: #F8FAFC; box-shadow: 0 0 0 1px rgba(56,189,248,.25);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* KPI Grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi {
+      background: var(--bg-card); border: 1px solid var(--border); border-top: 3px solid var(--blue);
+      border-radius: 10px; padding: 13px 15px;
+    }
+    .kpi.green { border-top-color: var(--green); }
+    .kpi.red { border-top-color: var(--red); }
+    .kpi.gold { border-top-color: var(--gold); }
+    .kpi.cyan { border-top-color: var(--cyan); }
+    .kpi.purple { border-top-color: var(--purple); }
+    .kpi-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 21px; font-weight: 800; color: #F8FAFC; margin-top: 4px; }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+    .pos { color: #34D399 !important; }
+    .neg { color: #F87171 !important; }
+    .amb { color: #FBBF24 !important; }
+    .cyn { color: var(--cyan) !important; }
+
+    /* Cards & Charts */
+    .grid-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; margin-bottom: 18px; }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 11px;
+      padding: 15px 16px; margin-bottom: 16px;
+    }
+    .card-title {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px;
+      margin: 0 0 12px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+      color: #F8FAFC; border-left: 3px solid var(--gold); padding-left: 9px;
+    }
+    .card-title.cyan { border-left-color: var(--cyan); }
+    .card-title span.sub { font-size: 11.5px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); }
+    .chart-box { position: relative; height: 300px; width: 100%; }
+    .chart-box.sm { height: 220px; }
+
+    /* Zoom bar */
+    .zoom-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: center; }
+    .zoom-btn {
+      appearance: none; cursor: pointer; background: var(--bg-inner); color: var(--muted);
+      border: 1px solid var(--border); padding: 7px 14px; border-radius: 8px;
+      font-family: inherit; font-size: 12.5px; font-weight: 600; transition: all .15s;
+    }
+    .zoom-btn:hover { color: #F8FAFC; border-color: var(--gold); }
+    .zoom-btn.active { background: rgba(245,158,11,.16); color: #FBBF24; border-color: var(--gold); }
+
+    /* Tables */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      background: #18233B; color: var(--muted); font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.4px; padding: 9px 10px; text-align: right;
+      border-bottom: 1px solid #263556; white-space: nowrap;
+    }
+    th.left, td.left { text-align: left; }
+    td { padding: 8px 10px; border-bottom: 1px solid #1C2842; text-align: right; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    .tk { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--dim); }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .b-green { background: rgba(16,185,129,.16); color: #34D399; border: 1px solid rgba(16,185,129,.4); }
+    .b-amber { background: rgba(245,158,11,.16); color: #FBBF24; border: 1px solid rgba(245,158,11,.4); }
+    .b-red { background: rgba(239,68,68,.16); color: #F87171; border: 1px solid rgba(239,68,68,.4); }
+    .b-cyan { background: rgba(56,189,248,.16); color: #38BDF8; border: 1px solid rgba(56,189,248,.4); }
+    .b-dim { background: #18233B; color: var(--muted); border: 1px solid #263556; }
+
+    /* Method box & empty states */
+    .method-box {
+      background: rgba(56,189,248,.06); border: 1px solid rgba(56,189,248,.28); border-radius: 10px;
+      padding: 14px 16px; font-size: 12.5px; color: #CBD5E1;
+    }
+    .method-box h3 { margin: 0 0 8px; font-size: 13px; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.5px; }
+    .method-box ul { margin: 6px 0 0; padding-left: 18px; }
+    .method-box li { margin-bottom: 5px; }
+    .empty-state {
+      text-align: center; padding: 36px 20px; color: var(--muted); background: var(--bg-inner);
+      border: 1px dashed var(--border); border-radius: 10px;
+    }
+    footer { text-align: center; color: var(--dim); font-size: 11.5px; margin-top: 28px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <h1><span class="dot-live"></span>PEA PAPER LAB — TRYHARD SAFE V52</h1>
+      <p>Démonstrateur 100 % autonome et sans intervention humaine · Portefeuille fictif 150 000 € &amp; Backtest causal 10 ans</p>
+    </div>
+    <div class="meta-pills" id="header-pills">
+      <span class="pill cyan">Chargement…</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="live">⚡ Live 2027 — Paper Trading (150 000 €)</button>
+    <button class="tab-btn" data-tab="backtest">📊 Backtest Historique 10 ans (2016–2026)</button>
+  </nav>
+
+  <!-- ==================== ONGLET 1 : LIVE 2027 ==================== -->
+  <section id="tab-live" class="panel active">
+    <div id="live-empty" class="empty-state" style="display:none;">
+      <h3 style="color:#F8FAFC;margin-top:0;">En attente de la première exécution GitHub Actions</h3>
+      <p>Lancez le workflow <strong>PEA Paper Lab (Live + Backtest)</strong> depuis l'onglet <em>Actions</em> du dépôt pour générer les données <code>data/dashboard_live.json</code>.</p>
+    </div>
+
+    <div id="live-content">
+      <div class="kpi-grid" id="live-kpis"></div>
+
+      <div class="grid-2">
+        <div class="card" style="margin-bottom:0;">
+          <h2 class="card-title cyan">Courbe de Performance Live (Base 150 000 €) <span class="sub">Bot Tryhard Safe vs MSCI World vs CAC 40</span></h2>
+          <div class="chart-box"><canvas id="chart-live-eq"></canvas></div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+          <h2 class="card-title">Drawdown &amp; Bouclier Cash <span class="sub">Amortissement des replis en temps réel</span></h2>
+          <div class="chart-box"><canvas id="chart-live-dd"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Positions Virtuelles en Portefeuille <span class="sub" id="live-pos-sub">—</span></h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Actif</th>
+                <th>Qté</th>
+                <th>PRU</th>
+                <th>Cours</th>
+                <th>Jour</th>
+                <th>Valo EUR</th>
+                <th>Poids</th>
+                <th>Latent</th>
+                <th>RSI / MM200</th>
+                <th class="left">Signaux V52</th>
+              </tr>
+            </thead>
+            <tbody id="live-pos-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title cyan">Carnet d'Ordres Limites Actifs (Prochaine Séance) <span class="sub" id="live-ord-sub">—</span></h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Valeur</th>
+                <th class="left">Sens</th>
+                <th>Qté</th>
+                <th>Limite</th>
+                <th>Cours</th>
+                <th>Écart</th>
+                <th>Montant</th>
+                <th>Proba MC</th>
+                <th class="left">Motif &amp; Validité</th>
+              </tr>
+            </thead>
+            <tbody id="live-ord-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Journal des Derniers Trades Exécutés <span class="sub">Frais Crédit Agricole Bourse Intégral &amp; TTF 0,4 % inclus</span></h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Date</th>
+                <th class="left">Sens</th>
+                <th class="left">Actif</th>
+                <th>Qté</th>
+                <th>Prix</th>
+                <th>Frais + TTF</th>
+                <th>Flux Net</th>
+                <th>P&amp;L Réalisé</th>
+                <th class="left">Motif</th>
+              </tr>
+            </thead>
+            <tbody id="live-trades-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ONGLET 2 : BACKTEST 10 ANS ==================== -->
+  <section id="tab-backtest" class="panel">
+    <div id="bt-empty" class="empty-state" style="display:none;">
+      <h3 style="color:#F8FAFC;margin-top:0;">Backtest 10 ans non encore généré</h3>
+      <p>Cochez <strong>Lancer le backtest 10 ans</strong> lors d'un <em>Run workflow</em> manuel (il se génère aussi automatiquement au tout premier run).</p>
+    </div>
+
+    <div id="bt-content">
+      <div class="zoom-bar">
+        <span style="color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;">Fenêtre d'analyse :</span>
+        <button class="zoom-btn active" data-win="10y">10 ans (2016–2026)</button>
+        <button class="zoom-btn" data-win="covid">Krach COVID (2020)</button>
+        <button class="zoom-btn" data-win="bear2022">Bear Market (2022)</button>
+        <button class="zoom-btn" data-win="recent">Récent (2025–2026)</button>
+        <span id="bt-range-lbl" style="margin-left:auto;color:var(--muted);font-size:12px;"></span>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Comparatif Chiffré — Bot Tryhard Safe vs Buy &amp; Hold <span class="sub">Base 150 000 € en début de fenêtre · Frais &amp; TTF déduits</span></h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Stratégie</th>
+                <th>Capital Final</th>
+                <th>Perf. Totale</th>
+                <th>CAGR / an</th>
+                <th>Drawdown Max</th>
+                <th>Volatilité / an</th>
+                <th>Sharpe</th>
+                <th>Calmar</th>
+                <th>Détails</th>
+              </tr>
+            </thead>
+            <tbody id="bt-comp-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="margin-bottom:0;">
+          <h2 class="card-title cyan">Évolution Base 150 000 € <span class="sub">Dividendes réinvestis (rendement total)</span></h2>
+          <div class="chart-box"><canvas id="chart-bt-eq"></canvas></div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+          <h2 class="card-title">Effet Bouclier — Drawdown Comparé (%) <span class="sub">Profondeur des chutes depuis le sommet</span></h2>
+          <div class="chart-box"><canvas id="chart-bt-dd"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Transactions Marquantes de la Période <span class="sub">Sorties majeures / arbitrages MM200 &amp; prises de profit</span></h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Date</th>
+                <th class="left">Sens</th>
+                <th class="left">Actif</th>
+                <th>Qté</th>
+                <th>Prix</th>
+                <th>Frais + TTF</th>
+                <th>P&amp;L Réalisé</th>
+                <th class="left">Motif</th>
+              </tr>
+            </thead>
+            <tbody id="bt-trades-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="method-box" id="bt-method-box">
+        <h3>Transparence Méthodologique &amp; Limites du Backtest</h3>
+        <div id="bt-method-content"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    PEA Paper Lab · Projet éducatif &amp; expérimental open-source · Données publiques Yahoo Finance · Aucun conseil financier · 0 €/mois sur GitHub Pages
+  </footer>
+</div>
+
+<script>
+const fmtEur = (v, dec = 0) => (v == null || isNaN(v)) ? '—' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' €';
+const fmtPx  = (v) => (v == null || isNaN(v)) ? '—' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: Math.abs(v) < 10 ? 3 : 2, maximumFractionDigits: Math.abs(v) < 10 ? 3 : 2 }) + ' €';
+const fmtPct = (v, sign = true) => (v == null || isNaN(v)) ? '—' : `${sign && v > 0 ? '+' : ''}${Number(v).toFixed(2).replace('.', ',')} %`;
+const clsVal = (v) => (v == null || isNaN(v) || v === 0) ? '' : (v > 0 ? 'pos' : 'neg');
+
+let charts = {};
+let btDataGlobal = null;
+let currentWin = '10y';
+
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+const commonChartOpts = (isPct = false) => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  interaction: { mode: 'index', intersect: false },
+  plugins: {
+    legend: { labels: { color: '#CBD5E1', boxWidth: 12, font: { family: 'Inter', size: 11 } } },
+    tooltip: {
+      backgroundColor: '#0F1626', titleColor: '#F8FAFC', bodyColor: '#CBD5E1',
+      borderColor: '#22304D', borderWidth: 1,
+      callbacks: {
+        label: (ctx) => `${ctx.dataset.label}: ${isPct ? fmtPct(ctx.parsed.y) : fmtEur(ctx.parsed.y)}`
+      }
+    }
+  },
+  scales: {
+    x: { ticks: { color: '#64748B', maxTicksLimit: 8, font: { size: 10.5 } }, grid: { color: 'rgba(34,48,77,0.35)' } },
+    y: {
+      ticks: {
+        color: '#94A3B8', font: { size: 10.5 },
+        callback: (v) => isPct ? `${v}%` : `${Math.round(v / 1000)} k€`
+      },
+      grid: { color: 'rgba(34,48,77,0.45)' }
+    }
+  }
+});
+
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Zoom buttons
+document.querySelectorAll('.zoom-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentWin = btn.dataset.win;
+    if (btDataGlobal) renderBacktestWindow(currentWin);
+  });
+});
+
+function renderLive(d) {
+  document.getElementById('live-empty').style.display = 'none';
+  document.getElementById('live-content').style.display = 'block';
+
+  const k = d.kpi;
+  const vixBadge = k.mode_safe_s2
+    ? `<span class="pill red">🛡 VIX ${k.vix ?? 'n/a'} · Mode Safe S2</span>`
+    : `<span class="pill green">⚡ VIX ${k.vix ?? 'n/a'} · Mode Standard S1</span>`;
+
+  document.getElementById('header-pills').innerHTML = `
+    <span class="pill cyan">📅 Séance : ${d.last_date}</span>
+    ${vixBadge}
+    <span class="pill gold">${d.nb_sessions} séance(s) live</span>
+  `;
+
+  document.getElementById('live-kpis').innerHTML = `
+    <div class="kpi ${k.bot_pct >= 0 ? 'green' : 'red'}">
+      <div class="kpi-lbl">PEA Virtuel Total</div>
+      <div class="kpi-val">${fmtEur(k.total_pea)}</div>
+      <div class="kpi-sub ${clsVal(k.bot_pct)}"><strong>${fmtPct(k.bot_pct)}</strong> depuis le ${d.start_date}</div>
+    </div>
+    <div class="kpi cyan">
+      <div class="kpi-lbl">Alpha vs Benchmarks</div>
+      <div class="kpi-val ${clsVal(k.alpha_world_pct)}">${fmtPct(k.alpha_world_pct)}</div>
+      <div class="kpi-sub">vs World (${fmtPct(k.world_pct)}) · CAC (${fmtPct(k.cac_pct)})</div>
+    </div>
+    <div class="kpi gold">
+      <div class="kpi-lbl">Cash Disponible</div>
+      <div class="kpi-val">${fmtEur(k.cash)}</div>
+      <div class="kpi-sub">${k.cash_pct} % · Libre ${fmtEur(k.cash_libre)} (eng. ${fmtEur(k.cash_engage)})</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-lbl">Drawdown Max Live</div>
+      <div class="kpi-val neg">${fmtPct(k.max_dd_pct, false)}</div>
+      <div class="kpi-sub">Bouclier cash + filtre MM200</div>
+    </div>
+    <div class="kpi purple">
+      <div class="kpi-lbl">Frais + TTF + Div.</div>
+      <div class="kpi-val">${fmtEur(k.total_fees + k.total_ttf, 2)}</div>
+      <div class="kpi-sub">Courtage ${fmtEur(k.total_fees,2)} · TTF ${fmtEur(k.total_ttf,2)} · Div +${fmtEur(k.total_dividends,2)}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Discipline &amp; Exécutions</div>
+      <div class="kpi-val">${k.nb_trades}</div>
+      <div class="kpi-sub">${k.win_rate_pct != null ? 'Win rate ' + k.win_rate_pct + ' % · ' : ''}P&amp;L réal. ${fmtEur(k.realized_pnl, 2)}</div>
+    </div>
+  `;
+
+  // Live Equity & Drawdown Charts
+  const eq = d.equity_curve || [];
+  const labels = eq.map(x => x.date);
+
+  destroyChart('live-eq');
+  charts['live-eq'] = new Chart(document.getElementById('chart-live-eq'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Bot Tryhard Safe', data: eq.map(x => x.bot_eur), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.10)', borderWidth: 2.5, fill: true, tension: 0.2, pointRadius: eq.length < 15 ? 3 : 0 },
+        { label: 'MSCI World (CW8)', data: eq.map(x => x.world_eur), borderColor: '#10B981', borderWidth: 1.7, borderDash: [5,4], fill: false, tension: 0.2, pointRadius: 0 },
+        { label: 'CAC 40 (C40)', data: eq.map(x => x.cac_eur), borderColor: '#F59E0B', borderWidth: 1.5, borderDash: [3,3], fill: false, tension: 0.2, pointRadius: 0 }
+      ]
+    },
+    options: commonChartOpts(false)
+  });
+
+  destroyChart('live-dd');
+  charts['live-dd'] = new Chart(document.getElementById('chart-live-dd'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'DD Bot (%)', data: eq.map(x => x.dd_bot_pct), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.14)', borderWidth: 2.2, fill: true, tension: 0.2, pointRadius: 0 },
+        { label: 'DD World (%)', data: eq.map(x => x.dd_world_pct), borderColor: '#EF4444', borderWidth: 1.4, borderDash: [4,4], fill: false, tension: 0.2, pointRadius: 0 },
+        { label: 'Cash (%)', data: eq.map(x => x.cash_pct), borderColor: '#A78BFA', borderWidth: 1.2, borderDash: [2,3], fill: false, tension: 0.2, pointRadius: 0, hidden: true }
+      ]
+    },
+    options: commonChartOpts(true)
+  });
+
+  // Positions
+  document.getElementById('live-pos-sub').textContent = `${d.positions.length} ligne(s) ouverte(s) · Investi ${(100 - k.cash_pct).toFixed(1)} %`;
+  const posBody = document.getElementById('live-pos-body');
+  if (!d.positions.length) {
+    posBody.innerHTML = `<tr><td colspan="10" class="left" style="color:var(--dim);padding:14px;">100 % en cash — en attente d'exécution des premiers ordres limites ci-dessous.</td></tr>`;
+  } else {
+    posBody.innerHTML = d.positions.map(p => {
+      const tags = [];
+      tags.push(`<span class="badge ${p.fond_note === 'ETF' ? 'b-cyan' : (p.fond_note === 'A' ? 'b-green' : (p.fond_note === 'B' ? 'b-amber' : 'b-dim'))}">${p.fond_note}</span>`);
+      if (p.pareto) tags.push(`<span class="badge b-amber">🏆 Pareto</span>`);
+      if (p.fusee) tags.push(`<span class="badge b-green">🚀 Fusée</span>`);
+      if (p.krach_gpd) tags.push(`<span class="badge b-red">🛡 GPD 5%</span>`);
+      return `
+        <tr>
+          <td class="left"><strong>${p.nom}</strong> <span class="tk">(${p.ticker})</span></td>
+          <td>${p.qte}</td>
+          <td>${fmtPx(p.pru)}</td>
+          <td><strong>${fmtPx(p.cours)}</strong></td>
+          <td class="${clsVal(p.var_jour)}">${fmtPct(p.var_jour)}</td>
+          <td><strong>${fmtEur(p.valo)}</strong></td>
+          <td>${p.poids_pct} %</td>
+          <td class="${clsVal(p.latent_eur)}"><strong>${fmtEur(p.latent_eur)}</strong> <span class="tk">(${fmtPct(p.latent_pct)})</span></td>
+          <td>RSI ${p.rsi} · <span class="${clsVal(p.ecart_mm200)}">${fmtPct(p.ecart_mm200)}</span></td>
+          <td class="left">${tags.join(' ')}</td>
+        </tr>`;
+    }).join('');
+  }
+
+  // Pending Orders
+  document.getElementById('live-ord-sub').textContent = `${d.pending_orders.length} ordre(s) actif(s) · Cash engagé ${fmtEur(k.cash_engage)}`;
+  const ordBody = document.getElementById('live-ord-body');
+  if (!d.pending_orders.length) {
+    ordBody.innerHTML = `<tr><td colspan="9" class="left" style="color:var(--dim);padding:14px;">Aucun ordre limite actif pour la prochaine séance.</td></tr>`;
+  } else {
+    ordBody.innerHTML = d.pending_orders.map(o => `
+      <tr>
+        <td class="left"><strong>${o.nom}</strong> <span class="tk">(${o.ticker})</span> ${o.pareto ? '🏆' : ''}${o.fusee ? '🚀' : ''}</td>
+        <td class="left"><span class="badge ${o.sens === 'ACHAT' ? 'b-green' : 'b-amber'}">${o.sens}</span></td>
+        <td>${o.qte}</td>
+        <td class="cyn"><strong>${fmtPx(o.prix_limite)}</strong></td>
+        <td>${fmtPx(o.cours)}</td>
+        <td>${o.ecart_pct != null ? fmtPct(o.ecart_pct) : '—'}</td>
+        <td><strong>${fmtEur(o.montant)}</strong></td>
+        <td>${o.proba_mc ? `<span class="badge b-dim">${o.proba_mc}</span>` : '—'}</td>
+        <td class="left">${o.motif} <span class="tk">· exp. ${o.expiration}</span></td>
+      </tr>`).join('');
+  }
+
+  // Trades
+  const trBody = document.getElementById('live-trades-body');
+  if (!d.recent_trades.length) {
+    trBody.innerHTML = `<tr><td colspan="9" class="left" style="color:var(--dim);padding:14px;">Aucune transaction exécutée pour le moment.</td></tr>`;
+  } else {
+    trBody.innerHTML = d.recent_trades.map(t => `
+      <tr>
+        <td class="left tk">${t.date}</td>
+        <td class="left"><span class="badge ${t.sens === 'ACHAT' ? 'b-green' : (t.sens === 'VENTE' ? 'b-amber' : 'b-cyan')}">${t.sens}</span></td>
+        <td class="left"><strong>${t.nom}</strong> <span class="tk">(${t.ticker})</span></td>
+        <td>${t.qte}</td>
+        <td>${fmtPx(t.prix)}</td>
+        <td class="tk">${fmtEur((t.frais || 0) + (t.ttf || 0), 2)}</td>
+        <td>${fmtEur(t.net, 2)}</td>
+        <td class="${clsVal(t.pnl_eur)}">${t.pnl_eur != null ? '<strong>' + fmtEur(t.pnl_eur, 2) + '</strong>' : '—'}</td>
+        <td class="left">${t.motif || '—'}</td>
+      </tr>`).join('');
+  }
+}
+
+function renderBacktestWindow(winKey) {
+  const w = btDataGlobal.windows[winKey];
+  if (!w) return;
+
+  document.getElementById('bt-range-lbl').textContent = `${w.label} · ${w.start_date} → ${w.end_date} (${w.nb_sessions} séances)`;
+
+  const rows = [
+    { name: '🤖 Bot Tryhard Safe (Frais + TTF)', s: w.bot, extra: `Cash moy. ${w.bot.avg_cash_pct} % · ${w.bot.nb_trades} trades · Coûts ${fmtEur(w.bot.total_costs_eur)}` + (w.bot.win_rate_pct != null ? ` · Win ${w.bot.win_rate_pct} %` : ''), hl: true },
+    { name: '🌍 Buy & Hold MSCI World (CW8)', s: w.world, extra: '100 % investi en continu · 0 rotation', hl: false },
+    { name: '🇫🇷 Buy & Hold CAC 40 (C40)', s: w.cac, extra: '100 % investi en continu · 0 rotation', hl: false }
+  ];
+
+  document.getElementById('bt-comp-body').innerHTML = rows.map(r => `
+    <tr style="${r.hl ? 'background:rgba(56,189,248,0.06);' : ''}">
+      <td class="left"><strong>${r.name}</strong></td>
+      <td><strong>${fmtEur(r.s.final_eur)}</strong></td>
+      <td class="${clsVal(r.s.return_pct)}"><strong>${fmtPct(r.s.return_pct)}</strong></td>
+      <td class="${clsVal(r.s.cagr_pct)}">${fmtPct(r.s.cagr_pct)}</td>
+      <td class="neg"><strong>${fmtPct(r.s.max_dd_pct, false)}</strong></td>
+      <td>${r.s.vol_pct.toFixed(1)} %</td>
+      <td class="cyn"><strong>${r.s.sharpe.toFixed(2)}</strong></td>
+      <td>${r.s.calmar.toFixed(2)}</td>
+      <td class="left tk" style="color:var(--muted);">${r.extra}</td>
+    </tr>`).join('');
+
+  const ser = w.series || [];
+  const lbls = ser.map(x => x.date);
+
+  destroyChart('bt-eq');
+  charts['bt-eq'] = new Chart(document.getElementById('chart-bt-eq'), {
+    type: 'line',
+    data: {
+      labels: lbls,
+      datasets: [
+        { label: 'Bot Tryhard Safe', data: ser.map(x => x.bot_eur), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.10)', borderWidth: 2.4, fill: true, tension: 0.15, pointRadius: 0 },
+        { label: 'MSCI World (CW8)', data: ser.map(x => x.world_eur), borderColor: '#10B981', borderWidth: 1.7, borderDash: [5,4], fill: false, tension: 0.15, pointRadius: 0 },
+        { label: 'CAC 40 (C40)', data: ser.map(x => x.cac_eur), borderColor: '#F59E0B', borderWidth: 1.5, borderDash: [3,3], fill: false, tension: 0.15, pointRadius: 0 }
+      ]
+    },
+    options: commonChartOpts(false)
+  });
+
+  destroyChart('bt-dd');
+  charts['bt-dd'] = new Chart(document.getElementById('chart-bt-dd'), {
+    type: 'line',
+    data: {
+      labels: lbls,
+      datasets: [
+        { label: 'Drawdown Bot (%)', data: ser.map(x => x.dd_bot), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.16)', borderWidth: 2.2, fill: true, tension: 0.15, pointRadius: 0 },
+        { label: 'Drawdown World (%)', data: ser.map(x => x.dd_world), borderColor: '#EF4444', borderWidth: 1.5, borderDash: [4,4], fill: false, tension: 0.15, pointRadius: 0 },
+        { label: 'Drawdown CAC 40 (%)', data: ser.map(x => x.dd_cac), borderColor: '#F59E0B', borderWidth: 1.3, borderDash: [2,3], fill: false, tension: 0.15, pointRadius: 0 }
+      ]
+    },
+    options: commonChartOpts(true)
+  });
+
+  const trBody = document.getElementById('bt-trades-body');
+  const nt = w.notable_trades || [];
+  trBody.innerHTML = !nt.length
+    ? `<tr><td colspan="8" class="left" style="color:var(--dim);">Aucune transaction sur cette fenêtre.</td></tr>`
+    : nt.map(t => `
+      <tr>
+        <td class="left tk">${t.date}</td>
+        <td class="left"><span class="badge ${t.sens === 'ACHAT' ? 'b-green' : 'b-amber'}">${t.sens}</span></td>
+        <td class="left"><strong>${t.nom}</strong> <span class="tk">(${t.ticker})</span></td>
+        <td>${t.qte}</td>
+        <td>${fmtPx(t.prix)}</td>
+        <td class="tk">${fmtEur((t.frais || 0) + (t.ttf || 0), 2)}</td>
+        <td class="${clsVal(t.pnl_eur)}">${t.pnl_eur != null ? '<strong>' + fmtEur(t.pnl_eur, 2) + '</strong>' : '—'}</td>
+        <td class="left">${t.motif || '—'}</td>
+      </tr>`).join('');
+}
+
+async function boot() {
+  const ts = Date.now();
+  try {
+    const rLive = await fetch(`data/dashboard_live.json?t=${ts}`);
+    if (!rLive.ok) throw new Error('missing');
+    renderLive(await rLive.json());
+  } catch {
+    document.getElementById('live-content').style.display = 'none';
+    document.getElementById('live-empty').style.display = 'block';
+    document.getElementById('header-pills').innerHTML = `<span class="pill gold">En attente 1er run</span>`;
+  }
+
+  try {
+    const rBt = await fetch(`data/backtest_10y.json?t=${ts}`);
+    if (!rBt.ok) throw new Error('missing');
+    btDataGlobal = await rBt.json();
+    document.getElementById('bt-empty').style.display = 'none';
+    document.getElementById('bt-content').style.display = 'block';
+    const m = btDataGlobal.methodologie || {};
+    document.getElementById('bt-method-content').innerHTML = `
+      <p style="margin:0 0 6px;"><strong>Courtage :</strong> ${m.frais_courtage || ''} · <strong>TTF :</strong> ${m.ttf_france || ''}</p>
+      <p style="margin:0 0 6px;"><strong>Dividendes :</strong> ${m.dividendes || ''}</p>
+      <ul>${(m.limites || []).map(l => `<li>${l}</li>`).join('')}</ul>
+    `;
+    renderBacktestWindow(currentWin);
+  } catch {
+    document.getElementById('bt-content').style.display = 'none';
+    document.getElementById('bt-empty').style.display = 'block';
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
