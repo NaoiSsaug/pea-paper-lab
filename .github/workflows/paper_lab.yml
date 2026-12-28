@@ -32,11 +32,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update-and-deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout du dépôt public
@@ -70,7 +67,7 @@ jobs:
             echo "ℹ data/backtest_10y.json déjà présent — étape sautée."
           fi
 
-      - name: Exécution Moteur Paper Trading Live 150 000 € (Tryhard Safe V52)
+      - name: Exécution Moteur Paper Trading Live 150 000 € (Cœur-Satellite V2)
         env:
           RESET_PF: ${{ inputs.reset_portfolio }}
           REFRESH_Q: ${{ inputs.refresh_quant }}
@@ -114,6 +111,17 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: '_site'
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Attente indexation artefact GitHub (anti-bug API Pages)
+        run: sleep 15
 
       - name: Déploiement automatique sur GitHub Pages
         id: deployment
