@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PEA Paper Lab — Tryhard Safe V52 (Live 2027 & Backtest 10 ans)</title>
+  <title>PEA Paper Lab — Cœur-Satellite V2 (Live 2027 & Backtest 10 ans)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
@@ -156,7 +156,7 @@
 <div class="wrap">
   <header class="topbar">
     <div class="brand">
-      <h1><span class="dot-live"></span>PEA PAPER LAB — TRYHARD SAFE V52</h1>
+      <h1><span class="dot-live"></span>PEA PAPER LAB — CŒUR-SATELLITE V2</h1>
       <p>Démonstrateur 100 % autonome et sans intervention humaine · Portefeuille fictif 150 000 € &amp; Backtest causal 10 ans</p>
     </div>
     <div class="meta-pills" id="header-pills">
@@ -181,7 +181,7 @@
 
       <div class="grid-2">
         <div class="card" style="margin-bottom:0;">
-          <h2 class="card-title cyan">Courbe de Performance Live (Base 150 000 €) <span class="sub">Bot Tryhard Safe vs MSCI World vs CAC 40</span></h2>
+          <h2 class="card-title cyan">Courbe de Performance Live (Base 150 000 €) <span class="sub">Bot Cœur-Satellite V2 vs MSCI World vs CAC 40</span></h2>
           <div class="chart-box"><canvas id="chart-live-eq"></canvas></div>
         </div>
         <div class="card" style="margin-bottom:0;">
@@ -277,7 +277,7 @@
       </div>
 
       <div class="card">
-        <h2 class="card-title">Comparatif Chiffré — Bot Tryhard Safe vs Buy &amp; Hold <span class="sub">Base 150 000 € en début de fenêtre · Frais &amp; TTF déduits</span></h2>
+        <h2 class="card-title">Comparatif Chiffré — Bot Cœur-Satellite V2 vs Buy &amp; Hold <span class="sub">Base 150 000 € en début de fenêtre · Frais &amp; TTF déduits</span></h2>
         <div class="tbl-wrap">
           <table>
             <thead>
@@ -338,7 +338,7 @@
   </section>
 
   <footer>
-    PEA Paper Lab · Projet éducatif &amp; expérimental open-source · Données publiques Yahoo Finance · Aucun conseil financier · 0 €/mois sur GitHub Pages · UI v1.1
+    PEA Paper Lab · Projet éducatif &amp; expérimental open-source · Données publiques Yahoo Finance · Aucun conseil financier · 0 €/mois sur GitHub Pages · UI v1.2 (Chart.js)
   </footer>
 </div>
 
@@ -475,7 +475,7 @@ function renderLive(d) {
     data: {
       labels,
       datasets: [
-        { label: 'Bot Tryhard Safe', data: eq.map(x => x.bot_eur), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.10)', borderWidth: 2.5, fill: true, tension: 0.2, pointRadius: eq.length < 15 ? 3 : 0 },
+        { label: 'Bot Cœur-Satellite V2', data: eq.map(x => x.bot_eur), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.10)', borderWidth: 2.5, fill: true, tension: 0.2, pointRadius: eq.length < 15 ? 3 : 0 },
         { label: 'MSCI World (CW8)', data: eq.map(x => x.world_eur), borderColor: '#10B981', borderWidth: 1.7, borderDash: [5,4], fill: false, tension: 0.2, pointRadius: 0 },
         { label: 'CAC 40 (C40)', data: eq.map(x => x.cac_eur), borderColor: '#F59E0B', borderWidth: 1.5, borderDash: [3,3], fill: false, tension: 0.2, pointRadius: 0 }
       ]
@@ -504,7 +504,7 @@ function renderLive(d) {
   } else {
     posBody.innerHTML = d.positions.map(p => {
       const tags = [];
-      tags.push(`<span class="badge ${p.fond_note === 'ETF' ? 'b-cyan' : (p.fond_note === 'A' ? 'b-green' : (p.fond_note === 'B' ? 'b-amber' : 'b-dim'))}">${p.fond_note}</span>`);
+      tags.push(`<span class="badge ${(p.fond_note === 'CŒUR' || p.fond_note === 'ETF') ? 'b-cyan' : (p.fond_note === 'A' ? 'b-green' : (p.fond_note === 'B' ? 'b-amber' : 'b-dim'))}">${p.fond_note}</span>`);
       if (p.pareto) tags.push(`<span class="badge b-amber">🏆 Pareto</span>`);
       if (p.fusee) tags.push(`<span class="badge b-green">🚀 Fusée</span>`);
       if (p.krach_gpd) tags.push(`<span class="badge b-red">🛡 GPD 5%</span>`);
@@ -570,8 +570,9 @@ function renderBacktestWindow(winKey) {
 
   document.getElementById('bt-range-lbl').textContent = `${w.label} · ${w.start_date} → ${w.end_date} (${w.nb_sessions} séances)`;
 
+  const coeurStr = (w.bot.avg_coeur_pct != null) ? `Cœur ETF ${w.bot.avg_coeur_pct} % · ` : '';
   const rows = [
-    { name: '🤖 Bot Tryhard Safe (Frais + TTF)', s: w.bot, extra: `Cash moy. ${w.bot.avg_cash_pct} % · ${w.bot.nb_trades} trades · Coûts ${fmtEur(w.bot.total_costs_eur)}` + (w.bot.win_rate_pct != null ? ` · Win ${w.bot.win_rate_pct} %` : ''), hl: true },
+    { name: '🛡 Bot Cœur-Satellite V2 (Frais + TTF)', s: w.bot, extra: `${coeurStr}Cash moy. ${w.bot.avg_cash_pct} % · ${w.bot.nb_trades} trades · Coûts ${fmtEur(w.bot.total_costs_eur)}` + (w.bot.win_rate_pct != null ? ` · Win ${w.bot.win_rate_pct} %` : ''), hl: true },
     { name: '🌍 Buy & Hold MSCI World (CW8)', s: w.world, extra: '100 % investi en continu · 0 rotation', hl: false },
     { name: '🇫🇷 Buy & Hold CAC 40 (C40)', s: w.cac, extra: '100 % investi en continu · 0 rotation', hl: false }
   ];
@@ -597,7 +598,7 @@ function renderBacktestWindow(winKey) {
     data: {
       labels: lbls,
       datasets: [
-        { label: 'Bot Tryhard Safe', data: ser.map(x => x.bot_eur), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.10)', borderWidth: 2.4, fill: true, tension: 0.15, pointRadius: 0 },
+        { label: 'Bot Cœur-Satellite V2', data: ser.map(x => x.bot_eur), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.10)', borderWidth: 2.4, fill: true, tension: 0.15, pointRadius: 0 },
         { label: 'MSCI World (CW8)', data: ser.map(x => x.world_eur), borderColor: '#10B981', borderWidth: 1.7, borderDash: [5,4], fill: false, tension: 0.15, pointRadius: 0 },
         { label: 'CAC 40 (C40)', data: ser.map(x => x.cac_eur), borderColor: '#F59E0B', borderWidth: 1.5, borderDash: [3,3], fill: false, tension: 0.15, pointRadius: 0 }
       ]
@@ -669,6 +670,7 @@ async function boot() {
     document.getElementById('bt-content').style.display = 'block';
     const m = btDataGlobal.methodologie || {};
     document.getElementById('bt-method-content').innerHTML = `
+      ${m.architecture ? `<p style="margin:0 0 6px;"><strong>Architecture :</strong> ${m.architecture}</p>` : ''}
       <p style="margin:0 0 6px;"><strong>Courtage :</strong> ${m.frais_courtage || ''} · <strong>TTF :</strong> ${m.ttf_france || ''}</p>
       <p style="margin:0 0 6px;"><strong>Dividendes :</strong> ${m.dividendes || ''}</p>
       <ul>${(m.limites || []).map(l => `<li>${l}</li>`).join('')}</ul>
