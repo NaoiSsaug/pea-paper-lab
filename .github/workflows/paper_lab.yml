@@ -9,7 +9,7 @@ on:
       run_backtest:
         description: 'Recalculer le Backtest Historique 10 ans (2016–2026)'
         required: false
-        default: true
+        default: false
         type: boolean
       refresh_quant:
         description: 'Forcer la mise à jour des caches Fondamentaux & Monte-Carlo/Pareto'
@@ -24,14 +24,19 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: pea-paper-lab-state
   cancel-in-progress: false
 
 jobs:
-  update-paper-lab:
+  update-and-deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout du dépôt public
@@ -44,14 +49,17 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: 'pip'
 
       - name: Installation dépendances légères (yfinance, pandas, numpy)
         run: |
           python -m pip install --upgrade pip
-          pip install yfinance pandas numpy
+          if [ -f "requirements.txt" ]; then
+            pip install -r requirements.txt
+          else
+            pip install yfinance pandas numpy
+          fi
 
-      - name: Backtest Historique 10 ans (auto au 1er run ou à la demande)
+      - name: Backtest Historique 10 ans (auto si absent ou demandé)
         env:
           RUN_BT: ${{ inputs.run_backtest }}
         run: |
@@ -76,15 +84,37 @@ jobs:
           fi
           python paper_engine.py $ARGS
 
-      - name: Publication des données sur GitHub (mise à jour GitHub Pages)
+      - name: Sauvegarde des données dans le dépôt (data/)
         run: |
           if [ -n "$(git status --porcelain data/)" ]; then
             git config user.name "PEA Paper Lab Bot"
             git config user.email "pea-paper-lab@users.noreply.github.com"
             git add data/
-            git commit -m "chore(data): mise a jour Paper Lab PEA [skip ci]"
+            git commit -m "chore(data): mise a jour Paper Lab PEA"
             git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" || true
             git push origin "HEAD:${GITHUB_REF_NAME}"
           else
             echo "Aucun changement dans data/"
           fi
+
+      - name: Préparation du bundle GitHub Pages (_site/)
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp index.html _site/
+          if [ -d "data" ]; then
+            cp -r data _site/data
+          fi
+          ls -la _site _site/data
+
+      - name: Configuration GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload de l'artefact GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Déploiement automatique sur GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
