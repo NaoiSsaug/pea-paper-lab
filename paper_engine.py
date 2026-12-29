@@ -537,7 +537,7 @@ def executer_ordres_du_jour(
             continue
 
         m = market.get(tk)
-        if not m:
+        if not m or m.get("bar_date") != date_ref:
             restants.append(o)
             continue
 
@@ -636,7 +636,7 @@ def executer_ordres_du_jour(
 def crediter_dividendes_du_jour(state: dict, market: dict[str, dict], date_ref: date, trades: list[dict]) -> None:
     for tk, pos in state["positions"].items():
         m = market.get(tk)
-        if not m or m["div_today"] <= 0:
+        if not m or m.get("bar_date") != date_ref or m["div_today"] <= 0:
             continue
         qte = int(pos["qte"])
         montant = round(qte * m["div_today"], 2)
@@ -894,11 +894,9 @@ def run_paper_session(reset: bool = False, refresh_quant: bool = False) -> int:
         return 1
 
     dates_bars = [m["bar_date"] for m in market.values()]
-    date_ref = max(set(dates_bars), key=dates_bars.count)
+    # En cas d'égalité de fréquence, privilégier la date la plus récente
+    date_ref = max(set(dates_bars), key=lambda d: (dates_bars.count(d), d))
     date_iso = date_ref.isoformat()
-
-    fond_map = charger_ou_maj_fondamentaux(date_ref, force=refresh_quant)
-    mc_map = charger_ou_maj_mc_pareto(date_ref, fond_map, force=refresh_quant)
 
     os.makedirs(DATA_DIR, exist_ok=True)
     if reset or not os.path.exists(PORTFOLIO_FILE):
@@ -913,6 +911,36 @@ def run_paper_session(reset: bool = False, refresh_quant: bool = False) -> int:
         state["version"] = VERSION
         equity = charger_json(EQUITY_FILE, [])
         trades = charger_json(TRADES_FILE, [])
+
+        # Auto-nettoyage des séances parasites antérieures à start_date (ex. bougie Yahoo 24/12 après départ le 28/12)
+        start_iso = state.get("start_date")
+        if start_iso:
+            nb_avant = len(equity)
+            equity = [e for e in equity if e.get("date", "") >= start_iso]
+            if len(equity) < nb_avant:
+                print(f"🧹 {nb_avant - len(equity)} séance(s) antérieure(s) à start_date ({start_iso}) supprimée(s).")
+
+        # Reconstituer la vraie dernière séance enregistrée (>= start_date)
+        dates_connues = [e.get("date") for e in equity if e.get("date")]
+        if state.get("last_date") and (not start_iso or state["last_date"] >= start_iso):
+            dates_connues.append(state["last_date"])
+        last_valide = max(dates_connues) if dates_connues else None
+        if last_valide and state.get("last_date") != last_valide:
+            print(f"🔧 last_date restaurée : {state.get('last_date')} → {last_valide}")
+            state["last_date"] = last_valide
+
+        # Garde-fou anti-retour dans le passé (données Yahoo Finance périmées / jour férié)
+        if (start_iso and date_iso < start_iso) or (last_valide and date_iso < last_valide):
+            print(
+                f"⚠ Données Yahoo périmées ({date_iso} < dernière séance {last_valide or start_iso}) "
+                f"— séance ignorée pour ne pas corrompre l'historique."
+            )
+            sauvegarder_json(PORTFOLIO_FILE, state)
+            sauvegarder_json(EQUITY_FILE, equity)
+            return 0
+
+    fond_map = charger_ou_maj_fondamentaux(date_ref, force=refresh_quant)
+    mc_map = charger_ou_maj_mc_pareto(date_ref, fond_map, force=refresh_quant)
 
     deja_traite = (state.get("last_date") == date_iso)
     if not deja_traite:
