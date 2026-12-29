@@ -1,6 +1,6 @@
 {
   "version": "PAPER-V2.0 (Cœur-Satellite V52)",
-  "updated_at": "2026-12-29T20:00:15+01:00",
+  "updated_at": "2026-12-29T23:44:10+01:00",
   "last_date": "2026-12-29",
   "start_date": "2026-12-28",
   "nb_sessions": 2,
@@ -25,7 +25,7 @@
     "realized_pnl": 0.0,
     "nb_trades": 0,
     "win_rate_pct": null,
-    "vix": 16.05,
+    "vix": 15.55,
     "vix_txt": "Marché tempéré (Mode S1)",
     "mode_safe_s2": false
   },
@@ -138,7 +138,7 @@
       "cac_eur": 149676.98,
       "cac_pct": -0.22,
       "cash_pct": 100.0,
-      "vix": 16.05,
+      "vix": 15.55,
       "mode": "STD_S1",
       "dd_bot_pct": 0.0,
       "dd_world_pct": 0.0,
