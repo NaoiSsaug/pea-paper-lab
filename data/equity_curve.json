@@ -1,20 +1,5 @@
 [
   {
-    "date": "2026-12-24",
-    "bot_eur": 150000.0,
-    "bot_pct": 0.0,
-    "world_eur": 150412.11,
-    "world_pct": 0.27,
-    "cac_eur": 149919.25,
-    "cac_pct": -0.05,
-    "cash_pct": 100.0,
-    "vix": 15.43,
-    "mode": "STD_S1",
-    "dd_bot_pct": 0.0,
-    "dd_world_pct": 0.0,
-    "dd_cac_pct": -0.05
-  },
-  {
     "date": "2026-12-28",
     "bot_eur": 150000.0,
     "bot_pct": 0.0,
@@ -26,7 +11,22 @@
     "vix": 17.19,
     "mode": "STD_S1",
     "dd_bot_pct": 0.0,
-    "dd_world_pct": -0.26,
+    "dd_world_pct": 0.0,
     "dd_cac_pct": -0.13
+  },
+  {
+    "date": "2026-12-29",
+    "bot_eur": 150000.0,
+    "bot_pct": 0.0,
+    "world_eur": 150608.75,
+    "world_pct": 0.41,
+    "cac_eur": 149676.98,
+    "cac_pct": -0.22,
+    "cash_pct": 100.0,
+    "vix": 16.05,
+    "mode": "STD_S1",
+    "dd_bot_pct": 0.0,
+    "dd_world_pct": 0.0,
+    "dd_cac_pct": -0.22
   }
 ]

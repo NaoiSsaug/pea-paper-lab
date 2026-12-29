@@ -1,7 +1,7 @@
 {
   "version": "PAPER-V2.0 (Cœur-Satellite V52)",
   "start_date": "2026-12-28",
-  "last_date": "2026-12-24",
+  "last_date": "2026-12-29",
   "capital_initial": 150000.0,
   "cash": 150000.0,
   "positions": {},
@@ -13,7 +13,7 @@
       "qte": 1046,
       "prix_limite": 7.164,
       "montant": 7493.54,
-      "expiration": "2026-12-31",
+      "expiration": "2027-01-05",
       "motif": "Construction Cœur ETF (S1)",
       "niveau": "S1"
     },
@@ -24,7 +24,7 @@
       "qte": 50,
       "prix_limite": 103.19,
       "montant": 5159.5,
-      "expiration": "2026-12-31",
+      "expiration": "2027-01-05",
       "motif": "Construction Cœur ETF (S1)",
       "niveau": "S1"
     },
@@ -35,18 +35,7 @@
       "qte": 25,
       "prix_limite": 146.07,
       "montant": 3651.75,
-      "expiration": "2026-12-31",
-      "motif": "Construction Cœur ETF (S1)",
-      "niveau": "S1"
-    },
-    {
-      "sens": "ACHAT",
-      "ticker": "ESE.PA",
-      "nom": "BNP S&P 500 PEA",
-      "qte": 194,
-      "prix_limite": 34.75,
-      "montant": 6741.5,
-      "expiration": "2026-12-31",
+      "expiration": "2027-01-05",
       "motif": "Construction Cœur ETF (S1)",
       "niveau": "S1"
     },
@@ -57,7 +46,18 @@
       "qte": 209,
       "prix_limite": 21.48,
       "montant": 4489.32,
-      "expiration": "2026-12-31",
+      "expiration": "2027-01-05",
+      "motif": "Construction Cœur ETF (S1)",
+      "niveau": "S1"
+    },
+    {
+      "sens": "ACHAT",
+      "ticker": "ESE.PA",
+      "nom": "BNP S&P 500 PEA",
+      "qte": 194,
+      "prix_limite": 34.75,
+      "montant": 6741.5,
+      "expiration": "2027-01-05",
       "motif": "Construction Cœur ETF (S1)",
       "niveau": "S1"
     }
