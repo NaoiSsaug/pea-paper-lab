@@ -338,7 +338,7 @@
   </section>
 
   <footer>
-    PEA Paper Lab · Projet éducatif &amp; expérimental open-source · Données publiques Yahoo Finance · Aucun conseil financier · 0 €/mois sur GitHub Pages · UI v1.2 (Chart.js)
+    PEA Paper Lab · Projet éducatif &amp; expérimental open-source · Données publiques Yahoo Finance · Aucun conseil financier · 0 €/mois sur GitHub Pages · UI v1.3 (Chart.js)
   </footer>
 </div>
 
@@ -372,6 +372,36 @@ function safeChart(key, canvasId, config) {
   }
 }
 
+function formatAxisTick(v, ticks, isPct) {
+  const num = Number(v);
+  if (!isFinite(num)) return '';
+  const hasTicks = Array.isArray(ticks) && ticks.length > 1;
+  const span = hasTicks ? Math.abs(Number(ticks[ticks.length - 1].value) - Number(ticks[0].value)) : 0;
+  const step = hasTicks ? Math.abs(Number(ticks[1].value) - Number(ticks[0].value)) : 0;
+
+  if (isPct) {
+    const rounded = Math.round(num * 100) / 100;
+    const clean = Math.abs(rounded) < 1e-9 ? 0 : rounded;
+    let dec = 2;
+    if (step > 0) {
+      if (Math.abs(step - Math.round(step)) < 1e-4) dec = 0;
+      else if (Math.abs(step * 10 - Math.round(step * 10)) < 1e-4) dec = 1;
+      else dec = 2;
+    }
+    if (dec === 0 && Math.abs(clean - Math.round(clean)) > 1e-4) dec = 1;
+    if (dec <= 1 && Math.abs(clean * 10 - Math.round(clean * 10)) > 1e-4) dec = 2;
+    return `${clean.toFixed(dec).replace('.', ',')} %`;
+  }
+
+  if (span < 5000) {
+    return `${Math.round(num).toLocaleString('fr-FR')} €`;
+  }
+  if (span < 50000 || (step > 0 && Math.abs((step / 1000) - Math.round(step / 1000)) > 1e-4)) {
+    return `${(num / 1000).toFixed(1).replace('.', ',')} k€`;
+  }
+  return `${Math.round(num / 1000).toLocaleString('fr-FR')} k€`;
+}
+
 const commonChartOpts = (isPct = false) => ({
   responsive: true,
   maintainAspectRatio: false,
@@ -382,16 +412,17 @@ const commonChartOpts = (isPct = false) => ({
       backgroundColor: '#0F1626', titleColor: '#F8FAFC', bodyColor: '#CBD5E1',
       borderColor: '#22304D', borderWidth: 1,
       callbacks: {
-        label: (ctx) => `${ctx.dataset.label}: ${isPct ? fmtPct(ctx.parsed.y) : fmtEur(ctx.parsed.y)}`
+        label: (ctx) => `${ctx.dataset.label}: ${isPct ? fmtPct(ctx.parsed.y, false) : fmtEur(ctx.parsed.y)}`
       }
     }
   },
   scales: {
     x: { ticks: { color: '#64748B', maxTicksLimit: 8, font: { size: 10.5 } }, grid: { color: 'rgba(34,48,77,0.35)' } },
     y: {
+      ...(isPct ? { suggestedMax: 0 } : {}),
       ticks: {
         color: '#94A3B8', font: { size: 10.5 },
-        callback: (v) => isPct ? `${v}%` : `${Math.round(v / 1000)} k€`
+        callback: (v, _idx, ticks) => formatAxisTick(v, ticks, isPct)
       },
       grid: { color: 'rgba(34,48,77,0.45)' }
     }
@@ -466,18 +497,23 @@ function renderLive(d) {
     </div>
   `;
 
-  // Live Equity & Drawdown Charts
-  const eq = d.equity_curve || [];
+  // Live Equity & Drawdown Charts (filtrage & tri chronologique défensifs)
+  const rawEq = Array.isArray(d.equity_curve) ? d.equity_curve : [];
+  const eq = rawEq
+    .filter(x => x && x.date && (!d.start_date || x.date >= d.start_date))
+    .slice()
+    .sort((a, b) => a.date.localeCompare(b.date));
   const labels = eq.map(x => x.date);
+  const ptRadius = eq.length < 15 ? 3 : 0;
 
   safeChart('live-eq', 'chart-live-eq', {
     type: 'line',
     data: {
       labels,
       datasets: [
-        { label: 'Bot Cœur-Satellite V2', data: eq.map(x => x.bot_eur), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.10)', borderWidth: 2.5, fill: true, tension: 0.2, pointRadius: eq.length < 15 ? 3 : 0 },
-        { label: 'MSCI World (CW8)', data: eq.map(x => x.world_eur), borderColor: '#10B981', borderWidth: 1.7, borderDash: [5,4], fill: false, tension: 0.2, pointRadius: 0 },
-        { label: 'CAC 40 (C40)', data: eq.map(x => x.cac_eur), borderColor: '#F59E0B', borderWidth: 1.5, borderDash: [3,3], fill: false, tension: 0.2, pointRadius: 0 }
+        { label: 'Bot Cœur-Satellite V2', data: eq.map(x => x.bot_eur), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.10)', borderWidth: 2.5, fill: true, tension: 0.2, pointRadius: ptRadius },
+        { label: 'MSCI World (CW8)', data: eq.map(x => x.world_eur), borderColor: '#10B981', borderWidth: 1.7, borderDash: [5,4], fill: false, tension: 0.2, pointRadius: ptRadius },
+        { label: 'CAC 40 (C40)', data: eq.map(x => x.cac_eur), borderColor: '#F59E0B', borderWidth: 1.5, borderDash: [3,3], fill: false, tension: 0.2, pointRadius: ptRadius }
       ]
     },
     options: commonChartOpts(false)
@@ -488,9 +524,9 @@ function renderLive(d) {
     data: {
       labels,
       datasets: [
-        { label: 'DD Bot (%)', data: eq.map(x => x.dd_bot_pct), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.14)', borderWidth: 2.2, fill: true, tension: 0.2, pointRadius: 0 },
-        { label: 'DD World (%)', data: eq.map(x => x.dd_world_pct), borderColor: '#EF4444', borderWidth: 1.4, borderDash: [4,4], fill: false, tension: 0.2, pointRadius: 0 },
-        { label: 'Cash (%)', data: eq.map(x => x.cash_pct), borderColor: '#A78BFA', borderWidth: 1.2, borderDash: [2,3], fill: false, tension: 0.2, pointRadius: 0, hidden: true }
+        { label: 'DD Bot (%)', data: eq.map(x => x.dd_bot_pct), borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.14)', borderWidth: 2.2, fill: true, tension: 0.2, pointRadius: ptRadius },
+        { label: 'DD World (%)', data: eq.map(x => x.dd_world_pct), borderColor: '#EF4444', borderWidth: 1.4, borderDash: [4,4], fill: false, tension: 0.2, pointRadius: ptRadius },
+        { label: 'Cash (%)', data: eq.map(x => x.cash_pct), borderColor: '#A78BFA', borderWidth: 1.2, borderDash: [2,3], fill: false, tension: 0.2, pointRadius: ptRadius, hidden: true }
       ]
     },
     options: commonChartOpts(true)
