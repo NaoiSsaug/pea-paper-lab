@@ -28,5 +28,20 @@
     "dd_bot_pct": 0.0,
     "dd_world_pct": 0.0,
     "dd_cac_pct": -0.22
+  },
+  {
+    "date": "2026-12-30",
+    "bot_eur": 150000.0,
+    "bot_pct": 0.0,
+    "world_eur": 150552.26,
+    "world_pct": 0.37,
+    "cac_eur": 149818.3,
+    "cac_pct": -0.12,
+    "cash_pct": 100.0,
+    "vix": 16.82,
+    "mode": "STD_S1",
+    "dd_bot_pct": 0.0,
+    "dd_world_pct": -0.04,
+    "dd_cac_pct": -0.12
   }
 ]
